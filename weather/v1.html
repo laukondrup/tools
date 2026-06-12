@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Weather — Card Strip</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <style>
+      /* ── V1: CARD STRIP ──
+         Hero for today, horizontal scrolling cards for the rest.
+         Big icon + temp up front, details beneath fold. */
+      :root {
+        --sky: #1a3a5c;
+        --sky2: #2b5fa3;
+        --panel: #ffffff;
+        --card: #f4f8ff;
+        --line: #dde6f5;
+        --text: #0f1e30;
+        --muted: #5c7490;
+        --accent: #2b5fa3;
+        --today-bg: linear-gradient(145deg, #1a3a5c 0%, #2b5fa3 100%);
+        --rain: #3a7bd5;
+        --wind-ok: #1d8a50;
+        --wind-warn: #c47d00;
+        --wind-alert: #c0192b;
+        --gust-alert: #9b0e1e;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background: #e8eef7;
+        color: var(--text);
+        min-height: 100vh;
+      }
+
+      /* ── Search bar ── */
+      .topbar {
+        background: var(--sky);
+        color: #fff;
+        padding: 0.75rem 1.25rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+      .topbar h1 {
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        flex-shrink: 0;
+      }
+      .topbar form {
+        display: flex;
+        gap: 0.5rem;
+        flex: 1;
+        min-width: 220px;
+      }
+      .topbar input {
+        flex: 1;
+        border: none;
+        border-radius: 8px;
+        padding: 0.45rem 0.75rem;
+        font-size: 0.9rem;
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
+        outline: 1px solid rgba(255, 255, 255, 0.3);
+      }
+      .topbar input::placeholder {
+        color: rgba(255, 255, 255, 0.55);
+      }
+      .topbar button {
+        border: none;
+        border-radius: 8px;
+        padding: 0.45rem 0.85rem;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        background: rgba(255, 255, 255, 0.18);
+        color: #fff;
+        transition: background 0.15s;
+      }
+      .topbar button:hover {
+        background: rgba(255, 255, 255, 0.3);
+      }
+      .topbar button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .btn-geo {
+        background: rgba(255, 255, 255, 0.22) !important;
+        white-space: nowrap;
+      }
+      .location-label {
+        font-size: 0.82rem;
+        color: rgba(255, 255, 255, 0.7);
+        width: 100%;
+        padding-top: 0.15rem;
+      }
+      .status-bar {
+        background: var(--sky);
+        color: rgba(255, 255, 255, 0.55);
+        font-size: 0.78rem;
+        padding: 0.25rem 1.25rem 0.5rem;
+      }
+
+      /* ── Hero: today ── */
+      .hero {
+        background: var(--today-bg);
+        color: #fff;
+        padding: 1.5rem 1.5rem 1.25rem;
+        position: relative;
+        overflow: hidden;
+      }
+      .hero::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 80% 30%,
+          rgba(255, 255, 255, 0.07) 0%,
+          transparent 70%
+        );
+        pointer-events: none;
+      }
+      .hero-inner {
+        max-width: 900px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+      }
+      .hero-icon img {
+        width: 96px;
+        height: 96px;
+        filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.25));
+      }
+      .hero-temps {
+        flex: 1;
+      }
+      .hero-high {
+        font-size: 3.5rem;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.02em;
+      }
+      .hero-low {
+        font-size: 1.3rem;
+        color: rgba(255, 255, 255, 0.65);
+        margin-top: 0.15rem;
+      }
+      .hero-date {
+        font-size: 0.95rem;
+        color: rgba(255, 255, 255, 0.7);
+        margin-top: 0.4rem;
+        font-weight: 500;
+      }
+      .hero-cond {
+        font-size: 1.05rem;
+        font-weight: 600;
+        margin-top: 0.2rem;
+      }
+      .hero-stats {
+        display: flex;
+        gap: 1.25rem;
+        flex-wrap: wrap;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        margin-top: 1rem;
+        padding-top: 0.85rem;
+      }
+      .hero-stat {
+        font-size: 0.82rem;
+        color: rgba(255, 255, 255, 0.7);
+      }
+      .hero-stat strong {
+        display: block;
+        font-size: 1rem;
+        color: #fff;
+        font-weight: 700;
+      }
+
+      /* ── Week strip ── */
+      .week-section {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 1rem 1rem 1.5rem;
+      }
+      .week-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin-bottom: 0.6rem;
+      }
+      .week-strip {
+        display: flex;
+        gap: 0.6rem;
+        overflow-x: auto;
+        padding-bottom: 0.5rem;
+        scrollbar-width: thin;
+      }
+      .day-card {
+        flex: 0 0 120px;
+        background: var(--panel);
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        padding: 0.85rem 0.65rem;
+        text-align: center;
+        box-shadow: 0 2px 8px rgba(20, 40, 70, 0.06);
+        transition:
+          transform 0.15s,
+          box-shadow 0.15s;
+        cursor: default;
+      }
+      .day-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(20, 40, 70, 0.1);
+      }
+      .day-card.is-today {
+        border-color: var(--accent);
+        background: #eef4ff;
+      }
+      .card-weekday {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      .card-date {
+        font-size: 0.7rem;
+        color: var(--muted);
+        margin-top: 0.1rem;
+      }
+      .card-icon {
+        margin: 0.55rem 0;
+      }
+      .card-icon img {
+        width: 44px;
+        height: 44px;
+      }
+      .card-high {
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: var(--text);
+      }
+      .card-low {
+        font-size: 0.88rem;
+        color: var(--muted);
+        margin-top: 0.1rem;
+      }
+      .card-pills {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        margin-top: 0.6rem;
+        align-items: center;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        border-radius: 999px;
+        padding: 0.12rem 0.45rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+      }
+      .pill-rain {
+        background: #deeeff;
+        color: #1a5ea8;
+      }
+      .pill-wind-ok {
+        background: #d6f2e5;
+        color: var(--wind-ok);
+      }
+      .pill-wind-warn {
+        background: #fff3d6;
+        color: var(--wind-warn);
+      }
+      .pill-wind-alert {
+        background: #ffe0e3;
+        color: var(--wind-alert);
+      }
+      .pill-gust-alert {
+        background: #ffd0d5;
+        color: var(--gust-alert);
+      }
+      .pill-tdiff-ok {
+        background: #e8f0ff;
+        color: #274ea8;
+      }
+      .pill-tdiff-alert {
+        background: #fff3d6;
+        color: #8a5500;
+      }
+
+      .attribution {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 0 1rem 1.5rem;
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+      .attribution a {
+        color: var(--accent);
+      }
+
+      .empty {
+        max-width: 900px;
+        margin: 2rem auto;
+        padding: 2rem 1.5rem;
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.95rem;
+        background: var(--panel);
+        border-radius: 14px;
+        border: 1px dashed var(--line);
+      }
+
+      @media (max-width: 600px) {
+        .hero-high {
+          font-size: 2.8rem;
+        }
+        .hero-icon img {
+          width: 72px;
+          height: 72px;
+        }
+        .day-card {
+          flex: 0 0 100px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { h, render } from 'https://esm.sh/preact@10.26.6';
+      import { useEffect, useMemo, useState } from 'https://esm.sh/preact@10.26.6/hooks';
+
+      const YR_ICON_BASE = './icons/';
+      const symbolToIconId = {
+        clearsky_day: '01d',
+        clearsky_night: '01n',
+        clearsky_polartwilight: '01m',
+        fair_day: '02d',
+        fair_night: '02n',
+        fair_polartwilight: '02m',
+        partlycloudy_day: '03d',
+        partlycloudy_night: '03n',
+        partlycloudy_polartwilight: '03m',
+        cloudy: '04',
+        rainshowers_day: '05d',
+        rainshowers_night: '05n',
+        rainshowers_polartwilight: '05m',
+        rainshowersandthunder_day: '06d',
+        rainshowersandthunder_night: '06n',
+        rainshowersandthunder_polartwilight: '06m',
+        sleetshowers_day: '07d',
+        sleetshowers_night: '07n',
+        sleetshowers_polartwilight: '07m',
+        snowshowers_day: '08d',
+        snowshowers_night: '08n',
+        snowshowers_polartwilight: '08m',
+        rain: '09',
+        heavyrain: '10',
+        heavyrainandthunder: '11',
+        sleet: '12',
+        snow: '13',
+        snowandthunder: '14',
+        fog: '15',
+        sleetshowersandthunder_day: '20d',
+        sleetshowersandthunder_night: '20n',
+        sleetshowersandthunder_polartwilight: '20m',
+        snowshowersandthunder_day: '21d',
+        snowshowersandthunder_night: '21n',
+        snowshowersandthunder_polartwilight: '21m',
+        rainandthunder: '22',
+        sleetandthunder: '23',
+        lightrainshowersandthunder_day: '24d',
+        lightrainshowersandthunder_night: '24n',
+        lightrainshowersandthunder_polartwilight: '24m',
+        heavyrainshowersandthunder_day: '25d',
+        heavyrainshowersandthunder_night: '25n',
+        heavyrainshowersandthunder_polartwilight: '25m',
+        lightssleetshowersandthunder_day: '26d',
+        lightssleetshowersandthunder_night: '26n',
+        lightssleetshowersandthunder_polartwilight: '26m',
+        heavysleetshowersandthunder_day: '27d',
+        heavysleetshowersandthunder_night: '27n',
+        heavysleetshowersandthunder_polartwilight: '27m',
+        lightssnowshowersandthunder_day: '28d',
+        lightssnowshowersandthunder_night: '28n',
+        lightssnowshowersandthunder_polartwilight: '28m',
+        heavysnowshowersandthunder_day: '29d',
+        heavysnowshowersandthunder_night: '29n',
+        heavysnowshowersandthunder_polartwilight: '29m',
+        lightrainandthunder: '30',
+        lightsleetandthunder: '31',
+        heavysleetandthunder: '32',
+        lightsnowandthunder: '33',
+        heavysnowandthunder: '34',
+        lightrainshowers_day: '40d',
+        lightrainshowers_night: '40n',
+        lightrainshowers_polartwilight: '40m',
+        heavyrainshowers_day: '41d',
+        heavyrainshowers_night: '41n',
+        heavyrainshowers_polartwilight: '41m',
+        lightsleetshowers_day: '42d',
+        lightsleetshowers_night: '42n',
+        lightsleetshowers_polartwilight: '42m',
+        heavysleetshowers_day: '43d',
+        heavysleetshowers_night: '43n',
+        heavysleetshowers_polartwilight: '43m',
+        lightsnowshowers_day: '44d',
+        lightsnowshowers_night: '44n',
+        lightsnowshowers_polartwilight: '44m',
+        heavysnowshowers_day: '45d',
+        heavysnowshowers_night: '45n',
+        heavysnowshowers_polartwilight: '45m',
+        lightrain: '46',
+        lightsleet: '47',
+        heavysleet: '48',
+        lightsnow: '49',
+        heavysnow: '50',
+      };
+      const symbolLabels = {
+        clearsky: 'Clear',
+        fair: 'Fair',
+        partlycloudy: 'Partly Cloudy',
+        cloudy: 'Cloudy',
+        rainshowers: 'Rain Showers',
+        rainshowersandthunder: 'Thunder Showers',
+        sleetshowers: 'Sleet Showers',
+        snowshowers: 'Snow Showers',
+        rain: 'Rain',
+        heavyrain: 'Heavy Rain',
+        heavyrainandthunder: 'Heavy Rain & Thunder',
+        sleet: 'Sleet',
+        snow: 'Snow',
+        snowandthunder: 'Snow & Thunder',
+        fog: 'Fog',
+        sleetshowersandthunder: 'Sleet & Thunder',
+        snowshowersandthunder: 'Snow & Thunder',
+        rainandthunder: 'Rain & Thunder',
+        sleetandthunder: 'Sleet & Thunder',
+        lightrainshowers: 'Light Rain Showers',
+        heavyrainshowers: 'Heavy Rain Showers',
+        lightsleetshowers: 'Light Sleet Showers',
+        heavysleetshowers: 'Heavy Sleet Showers',
+        lightsnowshowers: 'Light Snow Showers',
+        heavysnowshowers: 'Heavy Snow Showers',
+        lightrain: 'Light Rain',
+        lightsleet: 'Light Sleet',
+        heavysleet: 'Heavy Sleet',
+        lightsnow: 'Light Snow',
+        heavysnow: 'Heavy Snow',
+        lightrainandthunder: 'Light Rain & Thunder',
+        lightsleetandthunder: 'Light Sleet & Thunder',
+        heavysleetandthunder: 'Heavy Sleet & Thunder',
+        lightsnowandthunder: 'Light Snow & Thunder',
+        heavysnowandthunder: 'Heavy Snow & Thunder',
+        lightrainshowersandthunder: 'Light Rain Showers & Thunder',
+        heavyrainshowersandthunder: 'Heavy Rain Showers & Thunder',
+        lightssleetshowersandthunder: 'Light Sleet Showers & Thunder',
+        heavysleetshowersandthunder: 'Heavy Sleet Showers & Thunder',
+        lightssnowshowersandthunder: 'Light Snow Showers & Thunder',
+        heavysnowshowersandthunder: 'Heavy Snow Showers & Thunder',
+      };
+      const WEATHER_CACHE_PREFIX = 'yr-weather-cache-v1:';
+      const WEATHER_STATE_KEY = 'yr-weather-state-v1';
+
+      function getSymbolLabel(s) {
+        const b = String(s || '').replace(/_day|_night|_polartwilight/g, '');
+        return symbolLabels[b] || b || 'Unknown';
+      }
+      function getSymbolIconUrl(s) {
+        const c = String(s || '');
+        const id = symbolToIconId[c];
+        if (!id) {
+          const fb = c.replace(/_day|_night|_polartwilight/g, '') + '_day';
+          const fid = symbolToIconId[fb];
+          if (fid) return `${YR_ICON_BASE}${fid}.svg`;
+          return null;
+        }
+        return `${YR_ICON_BASE}${id}.svg`;
+      }
+      function WeatherIcon({ symbolCode, size = 40 }) {
+        const url = getSymbolIconUrl(symbolCode);
+        const lbl = getSymbolLabel(symbolCode);
+        if (!url) return h('span', null, lbl);
+        return h('img', { src: url, alt: lbl, title: lbl, width: size, height: size });
+      }
+      function hasThunder(s) {
+        return String(s || '')
+          .toLowerCase()
+          .includes('thunder');
+      }
+      function formatDay(d) {
+        return new Date(d + 'T00:00:00Z').toLocaleDateString(undefined, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        });
+      }
+      function getWeekday(d) {
+        return new Date(d + 'T00:00:00Z').toLocaleDateString(undefined, { weekday: 'short' });
+      }
+      function getRelativeDayLabel(dateStr) {
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const dd = new Date(dateStr + 'T00:00:00');
+        const t = new Date(dd.getFullYear(), dd.getMonth(), dd.getDate());
+        const diff = Math.round((t.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+        if (diff === 0) return 'Today';
+        if (diff === 1) return 'Tomorrow';
+        return '';
+      }
+      function getDateKey(ts) {
+        return new Date(ts).toISOString().split('T')[0];
+      }
+      function roundCoord(v) {
+        return Math.round(v * 10000) / 10000;
+      }
+      function getCacheKey(lat, lon) {
+        return `${WEATHER_CACHE_PREFIX}${lat.toFixed(4)},${lon.toFixed(4)}`;
+      }
+      function readCache(lat, lon) {
+        try {
+          const r = localStorage.getItem(getCacheKey(lat, lon));
+          if (!r) return null;
+          return JSON.parse(r);
+        } catch {
+          return null;
+        }
+      }
+      function writeCache(lat, lon, p) {
+        try {
+          localStorage.setItem(getCacheKey(lat, lon), JSON.stringify(p));
+        } catch {}
+      }
+      function readStateFromUrl() {
+        const p = new URLSearchParams(window.location.search);
+        const q = (p.get('q') || '').trim();
+        const lr = p.get('lat'),
+          nr = p.get('lng');
+        const has = lr != null && nr != null && lr.trim() !== '' && nr.trim() !== '';
+        const lat = has ? Number(lr) : NaN;
+        const lng = has ? Number(nr) : NaN;
+        return {
+          q,
+          coords: has && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null,
+        };
+      }
+      function readStateFromLocalStorage() {
+        try {
+          const r = localStorage.getItem(WEATHER_STATE_KEY);
+          if (!r) return { q: '', coords: null };
+          const p = JSON.parse(r);
+          if (!p || typeof p !== 'object') return { q: '', coords: null };
+          const q = typeof p.q === 'string' ? p.q.trim() : '';
+          const lat = typeof p?.coords?.lat === 'number' ? p.coords.lat : NaN;
+          const lng = typeof p?.coords?.lng === 'number' ? p.coords.lng : NaN;
+          const coords =
+            Number.isFinite(lat) && Number.isFinite(lng)
+              ? { lat: roundCoord(lat), lng: roundCoord(lng) }
+              : null;
+          return { q, coords };
+        } catch {
+          return { q: '', coords: null };
+        }
+      }
+      function writeStateToLocalStorage(s) {
+        try {
+          localStorage.setItem(WEATHER_STATE_KEY, JSON.stringify(s));
+        } catch {}
+      }
+      function writeCoordsToUrl(lat, lng) {
+        const p = new URLSearchParams(window.location.search);
+        p.delete('q');
+        p.set('lat', String(lat));
+        p.set('lng', String(lng));
+        window.history.replaceState(
+          {},
+          '',
+          `${window.location.pathname}?${p.toString()}${window.location.hash}`,
+        );
+      }
+      function writeQueryToUrl(q) {
+        const p = new URLSearchParams(window.location.search);
+        p.delete('lat');
+        p.delete('lng');
+        p.set('q', q);
+        window.history.replaceState(
+          {},
+          '',
+          `${window.location.pathname}?${p.toString()}${window.location.hash}`,
+        );
+      }
+
+      function summarizeForecast(forecast) {
+        const dailyData = new Map();
+        for (const entry of forecast?.properties?.timeseries || []) {
+          const date = getDateKey(entry.time);
+          const temp = entry?.data?.instant?.details?.air_temperature;
+          const wind = entry?.data?.instant?.details?.wind_speed;
+          const gust = entry?.data?.instant?.details?.wind_speed_of_gust;
+          if (typeof temp !== 'number' || typeof wind !== 'number') continue;
+          if (!dailyData.has(date))
+            dailyData.set(date, {
+              temps: [],
+              precipitation: 0,
+              windSpeeds: [],
+              windGusts: [],
+              conditions: new Map(),
+            });
+          const day = dailyData.get(date);
+          day.temps.push(temp);
+          day.windSpeeds.push(wind);
+          if (typeof gust === 'number') day.windGusts.push(gust);
+          day.precipitation +=
+            entry?.data?.next_1_hours?.details?.precipitation_amount ??
+            entry?.data?.next_6_hours?.details?.precipitation_amount ??
+            0;
+          const sc =
+            entry?.data?.next_12_hours?.summary?.symbol_code ||
+            entry?.data?.next_6_hours?.summary?.symbol_code ||
+            entry?.data?.next_1_hours?.summary?.symbol_code;
+          if (sc) day.conditions.set(sc, (day.conditions.get(sc) || 0) + 1);
+        }
+        const summaries = [];
+        for (const [date, day] of dailyData.entries()) {
+          let dom = 'Unknown',
+            maxC = 0;
+          const condSet = new Set();
+          for (const [c, cnt] of day.conditions.entries()) {
+            condSet.add(c);
+            if (cnt > maxC) {
+              maxC = cnt;
+              dom = c;
+            }
+          }
+          summaries.push({
+            date,
+            highTemp: Math.max(...day.temps),
+            lowTemp: Math.min(...day.temps),
+            tempDiff: '',
+            totalPrecipitation: Math.round(day.precipitation * 10) / 10,
+            maxWindSpeed: Math.round(Math.max(...day.windSpeeds) * 10) / 10,
+            maxWindGust:
+              day.windGusts.length > 0 ? Math.round(Math.max(...day.windGusts) * 10) / 10 : null,
+            conditions: condSet,
+            dominantCondition: dom,
+          });
+        }
+        summaries.sort((a, b) => a.date.localeCompare(b.date));
+        for (let i = 1; i < summaries.length; i++) {
+          const d = Math.round(summaries[i].highTemp - summaries[i - 1].highTemp);
+          summaries[i].tempDiff = d > 0 ? `+${d}` : `${d}`;
+        }
+        return summaries;
+      }
+
+      async function fetchForecast(lat, lon) {
+        const r = await fetch(
+          `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`,
+        );
+        if (!r.ok) throw new Error(`Forecast failed: ${r.status}`);
+        return {
+          status: r.status,
+          expires: r.headers.get('Expires') || null,
+          data: await r.json(),
+        };
+      }
+      async function geocodeLocation(q) {
+        const r = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`,
+          { headers: { Accept: 'application/json' } },
+        );
+        if (!r.ok) throw new Error(`Search failed: ${r.status}`);
+        const res = await r.json();
+        if (!Array.isArray(res) || res.length === 0) throw new Error('No matching location found.');
+        const f = res[0];
+        return { lat: Number(f.lat), lng: Number(f.lon), label: f.display_name || q };
+      }
+
+      function windPillClass(v) {
+        if (v < 5) return 'pill-wind-ok';
+        if (v > 8) return 'pill-wind-alert';
+        return 'pill-wind-warn';
+      }
+      function gustPillClass(v) {
+        if (typeof v !== 'number') return 'pill-wind-ok';
+        if (v < 8) return 'pill-wind-ok';
+        if (v > 15) return 'pill-gust-alert';
+        return 'pill-wind-warn';
+      }
+      function tdiffPillClass(td) {
+        const n = Number(String(td || '').replace('+', ''));
+        return Number.isFinite(n) && Math.abs(n) >= 5 ? 'pill-tdiff-alert' : 'pill-tdiff-ok';
+      }
+
+      function App() {
+        const [status, setStatus] = useState('Search for a place or use geolocation.');
+        const [forecast, setForecast] = useState(null);
+        const [locationLabel, setLocationLabel] = useState('');
+        const [searchQuery, setSearchQuery] = useState('');
+        const [isLoading, setIsLoading] = useState(false);
+        const dailyRows = useMemo(() => summarizeForecast(forecast), [forecast]);
+
+        async function loadForecastFor(lat, lng, label, options = {}) {
+          const { urlMode = 'coords', query = '' } = options;
+          const rlat = roundCoord(lat),
+            rlng = roundCoord(lng);
+          const now = Date.now();
+          const cached = readCache(rlat, rlng);
+          if (
+            cached &&
+            cached.expiresAt &&
+            Number.isFinite(cached.expiresAt) &&
+            cached.expiresAt > now &&
+            cached.forecast
+          ) {
+            setForecast(cached.forecast);
+            setLocationLabel(label || `${rlat.toFixed(4)}, ${rlng.toFixed(4)}`);
+            if (urlMode === 'coords') {
+              writeCoordsToUrl(rlat, rlng);
+              writeStateToLocalStorage({ q: '', coords: { lat: rlat, lng: rlng } });
+            } else {
+              writeStateToLocalStorage({ q: query, coords: { lat: rlat, lng: rlng } });
+            }
+            setStatus('Forecast loaded from cache.');
+            setIsLoading(false);
+            return;
+          }
+          setStatus('Loading forecast...');
+          try {
+            const resp = await fetchForecast(rlat, rlng);
+            const ea = resp.expires ? Date.parse(resp.expires) : NaN;
+            setForecast(resp.data);
+            setLocationLabel(label || `${rlat.toFixed(4)}, ${rlng.toFixed(4)}`);
+            writeCache(rlat, rlng, {
+              forecast: resp.data,
+              expiresAt: Number.isFinite(ea) ? ea : now + 30 * 60 * 1000,
+            });
+            if (urlMode === 'coords') {
+              writeCoordsToUrl(rlat, rlng);
+              writeStateToLocalStorage({ q: '', coords: { lat: rlat, lng: rlng } });
+            } else {
+              writeStateToLocalStorage({ q: query, coords: { lat: rlat, lng: rlng } });
+            }
+            setStatus(
+              resp.status === 203
+                ? 'Forecast loaded (upstream deprecated warning).'
+                : 'Forecast loaded.',
+            );
+          } catch (e) {
+            setForecast(null);
+            const m = e instanceof Error ? e.message : 'Failed to load forecast.';
+            setStatus(m.includes('429') ? `${m}. Throttled — retry later.` : m);
+          } finally {
+            setIsLoading(false);
+          }
+        }
+
+        useEffect(() => {
+          async function init() {
+            const us = readStateFromUrl();
+            const hasUs = Boolean(us.q || us.coords);
+            const s = hasUs ? us : readStateFromLocalStorage();
+            if (s.q) {
+              setSearchQuery(s.q);
+              setIsLoading(true);
+              setStatus('Searching location...');
+              try {
+                const pl = await geocodeLocation(s.q);
+                await loadForecastFor(pl.lat, pl.lng, pl.label, { urlMode: 'query', query: s.q });
+                writeQueryToUrl(s.q);
+              } catch (e) {
+                setForecast(null);
+                setStatus(e instanceof Error ? e.message : 'Failed.');
+                setIsLoading(false);
+              }
+              return;
+            }
+            if (s.coords) {
+              setIsLoading(true);
+              await loadForecastFor(
+                s.coords.lat,
+                s.coords.lng,
+                `${s.coords.lat.toFixed(4)}, ${s.coords.lng.toFixed(4)}`,
+                { urlMode: 'coords' },
+              );
+            }
+          }
+          void init();
+        }, []);
+
+        async function requestLocation() {
+          if (!navigator.geolocation) {
+            setStatus('Geolocation not supported.');
+            return;
+          }
+          setIsLoading(true);
+          setStatus('Requesting location...');
+          navigator.geolocation.getCurrentPosition(
+            async (pos) =>
+              await loadForecastFor(
+                pos.coords.latitude,
+                pos.coords.longitude,
+                `${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`,
+                { urlMode: 'coords' },
+              ),
+            (e) => {
+              setStatus(
+                e.code === e.PERMISSION_DENIED
+                  ? 'Location permission denied.'
+                  : e.message || 'Failed to get location.',
+              );
+              setIsLoading(false);
+            },
+            { enableHighAccuracy: false, timeout: 10000 },
+          );
+        }
+
+        async function searchLocation(ev) {
+          ev.preventDefault();
+          const q = searchQuery.trim();
+          if (!q) {
+            setStatus('Enter a location.');
+            return;
+          }
+          setIsLoading(true);
+          setStatus('Searching...');
+          try {
+            const pl = await geocodeLocation(q);
+            await loadForecastFor(pl.lat, pl.lng, pl.label, { urlMode: 'query', query: q });
+            writeQueryToUrl(q);
+          } catch (e) {
+            setForecast(null);
+            setStatus(e instanceof Error ? e.message : 'Search failed.');
+            setIsLoading(false);
+          }
+        }
+
+        const today = dailyRows[0] || null;
+        const rest = dailyRows.slice(1);
+
+        return h('div', null, [
+          // Top bar
+          h('div', { class: 'topbar' }, [
+            h('h1', null, '⛅ Weather'),
+            h(
+              'button',
+              { class: 'btn-geo', onClick: requestLocation, disabled: isLoading },
+              isLoading ? '…' : '📍 My location',
+            ),
+            h('form', { onSubmit: searchLocation }, [
+              h('input', {
+                type: 'text',
+                value: searchQuery,
+                onInput: (e) => setSearchQuery(e.currentTarget.value),
+                placeholder: 'City, region, country…',
+                'aria-label': 'Search',
+                disabled: isLoading,
+              }),
+              h('button', { type: 'submit', disabled: isLoading }, 'Search'),
+            ]),
+            locationLabel ? h('div', { class: 'location-label' }, locationLabel) : null,
+          ]),
+          h('div', { class: 'status-bar' }, status),
+
+          today
+            ? h('div', { class: 'hero' }, [
+                h('div', { class: 'hero-inner' }, [
+                  h(
+                    'div',
+                    { class: 'hero-icon' },
+                    h(WeatherIcon, { symbolCode: today.dominantCondition, size: 96 }),
+                  ),
+                  h('div', { class: 'hero-temps' }, [
+                    h('div', { class: 'hero-high' }, `${Math.round(today.highTemp)}°`),
+                    h('div', { class: 'hero-low' }, `Low ${Math.round(today.lowTemp)}°`),
+                    h('div', { class: 'hero-date' }, `${formatDay(today.date)} · Today`),
+                    h('div', { class: 'hero-cond' }, getSymbolLabel(today.dominantCondition)),
+                  ]),
+                ]),
+                h('div', { class: 'hero-stats', style: 'max-width:900px;margin:0 auto;' }, [
+                  today.totalPrecipitation > 0
+                    ? h('div', { class: 'hero-stat' }, [
+                        h('strong', null, `${today.totalPrecipitation} mm`),
+                        'Rain',
+                      ])
+                    : null,
+                  h('div', { class: 'hero-stat' }, [
+                    h('strong', null, `${today.maxWindSpeed} m/s`),
+                    'Max wind',
+                  ]),
+                  today.maxWindGust != null
+                    ? h('div', { class: 'hero-stat' }, [
+                        h('strong', null, `${today.maxWindGust} m/s`),
+                        'Max gust',
+                      ])
+                    : null,
+                  Array.from(today.conditions).some(hasThunder)
+                    ? h('div', { class: 'hero-stat' }, [
+                        h('strong', null, '⚡'),
+                        'Thunder possible',
+                      ])
+                    : null,
+                ]),
+              ])
+            : null,
+
+          rest.length
+            ? h('div', { class: 'week-section' }, [
+                h('div', { class: 'week-label' }, 'Coming days'),
+                h(
+                  'div',
+                  { class: 'week-strip' },
+                  rest.map((day) => {
+                    const rel = getRelativeDayLabel(day.date);
+                    return h('div', { class: 'day-card', key: day.date }, [
+                      h('div', { class: 'card-weekday' }, rel || getWeekday(day.date)),
+                      h(
+                        'div',
+                        { class: 'card-date' },
+                        formatDay(day.date).split(', ')[1] || formatDay(day.date),
+                      ),
+                      h(
+                        'div',
+                        { class: 'card-icon' },
+                        h(WeatherIcon, { symbolCode: day.dominantCondition, size: 44 }),
+                      ),
+                      h('div', { class: 'card-high' }, `${Math.round(day.highTemp)}°`),
+                      h('div', { class: 'card-low' }, `${Math.round(day.lowTemp)}°`),
+                      h('div', { class: 'card-pills' }, [
+                        day.totalPrecipitation > 0
+                          ? h('span', { class: 'pill pill-rain' }, `💧 ${day.totalPrecipitation}mm`)
+                          : null,
+                        h(
+                          'span',
+                          { class: `pill ${windPillClass(day.maxWindSpeed)}` },
+                          `💨 ${day.maxWindSpeed}`,
+                        ),
+                        day.tempDiff
+                          ? h(
+                              'span',
+                              { class: `pill ${tdiffPillClass(day.tempDiff)}` },
+                              day.tempDiff + '°',
+                            )
+                          : null,
+                      ]),
+                    ]);
+                  }),
+                ),
+              ])
+            : !today
+              ? h(
+                  'div',
+                  { class: 'empty' },
+                  'No forecast loaded. Search a location or use your GPS.',
+                )
+              : null,
+
+          h('div', { class: 'attribution' }, [
+            'Weather data: ',
+            h(
+              'a',
+              { href: 'https://www.yr.no/', target: '_blank', rel: 'noreferrer' },
+              'Yr / MET Norway',
+            ),
+            ' · ',
+            h(
+              'a',
+              {
+                href: 'https://creativecommons.org/licenses/by/4.0/',
+                target: '_blank',
+                rel: 'noreferrer',
+              },
+              'CC BY 4.0',
+            ),
+          ]),
+        ]);
+      }
+
+      function getSymbolLabel(s) {
+        const b = String(s || '').replace(/_day|_night|_polartwilight/g, '');
+        return symbolLabels[b] || b || 'Unknown';
+      }
+
+      render(h(App), document.getElementById('app'));
+    </script>
+  </body>
+</html>
