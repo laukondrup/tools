@@ -2,18 +2,18 @@ name: Auto-update README tool index
 
 on:
   push:
-    branches: ['main']
+    branches: ["main"]
     paths:
-      - '**/index.html'
-      - '**/*.html'
-      - '**/*.js'
-      - '**/*.json'
-      - 'scripts/generate-readme.sh'
-      - 'scripts/capture-previews.mjs'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/update-readme.yml'
-      - '.github/workflows/static.yml'
+      - "**/index.html"
+      - "**/*.html"
+      - "**/*.js"
+      - "**/*.json"
+      - "scripts/generate-readme.sh"
+      - "scripts/capture-previews.mjs"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/update-readme.yml"
+      - ".github/workflows/static.yml"
   workflow_dispatch:
 
 permissions:
