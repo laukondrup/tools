@@ -1,0 +1,4 @@
+# Tools are published as they are, and the commit hook must not stop them.
+*.html
+!scripts/index.template.html
+_site
