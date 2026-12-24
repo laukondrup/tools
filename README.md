@@ -1,14 +1,21 @@
 # Tools
 
-Inspired by https://github.com/simonw/tools
+Small browser tools, live at <https://laukondrup.github.io/tools/>. Inspired by
+[simonw/tools](https://github.com/simonw/tools).
 
-## Index
+## Add a tool
 
-<!-- tools-index:start -->
+1. Add one HTML file, such as `timer.html`. Use a folder with an `index.html`, such as
+   `timer/index.html`, when it needs other files.
+2. Give it a `<title>`, a `<meta name="description">` and, if you like, a `<link rel="icon">`.
+3. Push to `main`.
 
-- [Diff](diff/) (`diff/index.html`) ![Diff preview](diff/preview.png)
-- [Pace Table](pace/) (`pace/index.html`) ![Pace Table preview](pace/preview.png)
-- [Center Key Type Tester](type-tester/) (`type-tester/index.html`) ![Center Key Type Tester preview](type-tester/preview.png)
-- [Weather Forecast](weather/) (`weather/index.html`) ![Weather Forecast preview](weather/preview.png)
+It's live a minute or two later, listed first, with a preview picture.
 
-<!-- tools-index:end -->
+## See the site locally
+
+```sh
+pnpm install
+pnpm exec playwright install chromium
+pnpm run preview   # http://localhost:4174
+```

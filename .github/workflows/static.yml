@@ -1,4 +1,4 @@
-name: Deploy Jekyll site to Pages
+name: Deploy to GitHub Pages
 
 on:
   # Runs on pushes targeting the default branch
@@ -25,21 +25,42 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          # The index shows when each tool was added, which needs the history.
+          fetch-depth: 0
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
         with:
           enablement: true
 
-      - name: Build with Jekyll
-        uses: actions/jekyll-build-pages@v1
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v5
         with:
-          source: ./
-          destination: ./_site
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build site
+        run: pnpm run build
+
+      - name: Capture previews
+        # A tool without a preview is better than a site that isn't updated.
+        continue-on-error: true
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm run capture-previews
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5

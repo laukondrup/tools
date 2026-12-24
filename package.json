@@ -2,7 +2,9 @@
   "name": "tools",
   "private": true,
   "scripts": {
-    "capture-previews": "node ./scripts/capture-previews.mjs"
+    "build": "node ./scripts/build.mjs",
+    "capture-previews": "node ./scripts/capture-previews.mjs",
+    "preview": "pnpm run build && pnpm run capture-previews && python3 -m http.server 4174 --directory _site"
   },
   "devDependencies": {
     "playwright": "^1.59.1"
