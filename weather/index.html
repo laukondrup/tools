@@ -22,6 +22,7 @@
         --blue: #1767ce;
         --warm: #b21002;
         --alert: #965e00;
+        --wind: #8129e5;
       }
 
       * {
@@ -208,7 +209,7 @@
       }
 
       .heads {
-        margin-top: 2rem;
+        margin-top: 1.25rem;
         padding-bottom: 0.5rem;
         color: var(--muted);
         font-size: 0.85rem;
@@ -342,6 +343,152 @@
         align-items: center;
         gap: 0.4rem;
         white-space: nowrap;
+      }
+
+      .toggle {
+        display: flex;
+        gap: 0.25rem;
+        width: min(19rem, 100%);
+        margin: 1.25rem auto 0;
+        padding: 0.25rem;
+      }
+
+      .toggle button {
+        flex: 1;
+        justify-content: center;
+        border-radius: 5px;
+      }
+
+      .toggle button[aria-pressed='true'] {
+        background: var(--selected);
+      }
+
+      .graph {
+        margin-top: 1rem;
+        padding: 1rem;
+      }
+
+      .graph-readout {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.25rem 0.75rem;
+        margin-bottom: 1rem;
+      }
+
+      .graph-readout > span {
+        color: var(--muted);
+      }
+
+      .graph-readout > div {
+        display: flex;
+        gap: 1.25rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .graph-scroll {
+        display: flex;
+        overflow-x: auto;
+        border-radius: 4px;
+      }
+
+      .graph-axis {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: var(--card);
+      }
+
+      .graph text {
+        fill: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .graph .graph-day {
+        fill: var(--text);
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+
+      .grid {
+        stroke: var(--line);
+      }
+
+      .midnight {
+        stroke: #a9b4c0;
+      }
+
+      .graph-selected {
+        fill: var(--sky);
+      }
+
+      .graph-line {
+        fill: none;
+        stroke-width: 2.5;
+        stroke-linejoin: round;
+      }
+
+      .graph-wind,
+      .graph-gust {
+        stroke: var(--wind);
+      }
+
+      .graph-gust {
+        stroke-width: 1.5;
+        stroke-dasharray: 5 4;
+      }
+
+      .graph-rain {
+        fill: var(--blue);
+      }
+
+      .graph-arrow {
+        fill: none;
+        stroke: var(--text);
+        stroke-width: 1.5;
+      }
+
+      .graph-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        margin: 0.75rem 0 0;
+        padding: 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+        list-style: none;
+      }
+
+      .graph-legend li::before {
+        content: '';
+        display: inline-block;
+        width: 0.9rem;
+        margin-right: 0.4rem;
+        border-top: 2.5px solid var(--key);
+        vertical-align: middle;
+      }
+
+      .key-temp {
+        --key: var(--warm);
+      }
+
+      .key-rain {
+        --key: var(--blue);
+      }
+
+      .graph-legend .key-rain::before {
+        border-top-width: 0.7rem;
+        width: 0.7rem;
+      }
+
+      .key-wind,
+      .key-gust {
+        --key: var(--wind);
+      }
+
+      .graph-legend .key-gust::before {
+        border-top-style: dashed;
+        border-top-width: 1.5px;
       }
 
       footer {
@@ -486,7 +633,7 @@
 
     <script type="module">
       import { h, render } from 'https://esm.sh/preact@10.26.6';
-      import { useEffect, useMemo, useState } from 'https://esm.sh/preact@10.26.6/hooks';
+      import { useEffect, useMemo, useRef, useState } from 'https://esm.sh/preact@10.26.6/hooks';
 
       const YR_ICON_BASE = './icons/';
 
@@ -621,6 +768,7 @@
       };
       const WEATHER_CACHE_PREFIX = 'yr-weather-cache-v1:';
       const WEATHER_STATE_KEY = 'yr-weather-state-v1';
+      const WEATHER_VIEW_KEY = 'yr-weather-view-v1';
 
       function getSymbolLabel(symbolCode) {
         const baseCode = String(symbolCode || '').replace(/_day|_night|_polartwilight/g, '');
@@ -748,6 +896,20 @@
         } catch {}
       }
 
+      function readView() {
+        try {
+          return localStorage.getItem(WEATHER_VIEW_KEY) === 'graph' ? 'graph' : 'table';
+        } catch {
+          return 'table';
+        }
+      }
+
+      function writeView(view) {
+        try {
+          localStorage.setItem(WEATHER_VIEW_KEY, view);
+        } catch {}
+      }
+
       function writeCoordsToUrl(lat, lng) {
         const params = new URLSearchParams(window.location.search);
         params.delete('q');
@@ -830,7 +992,7 @@
           };
         });
 
-        return { now: upcoming[0] || null, days };
+        return { now: upcoming[0] || null, steps: upcoming, days };
       }
 
       // The wind chill formula, which only holds in cool, moving air.
@@ -1039,6 +1201,302 @@
         };
       }
 
+      const HOUR_MS = 60 * 60 * 1000;
+      const HOUR_WIDTH = 16;
+      const AXIS_WIDTH = 40;
+      const TEMP_PANEL = { top: 48, bottom: 238 };
+      const PRECIP_PANEL = { top: 282, bottom: 342 };
+      const WIND_PANEL = { top: 386, bottom: 466 };
+      const GRAPH_HEIGHT = 498;
+
+      function makeScale(panel, values, { interval, minRange, headroom = 0 }) {
+        const low = Math.floor(Math.min(...values) / interval) * interval;
+        const high = Math.max(
+          Math.ceil(Math.max(...values) / interval) * interval,
+          low + minRange,
+        );
+        const top = panel.top + headroom;
+        const y = (value) => panel.bottom - ((value - low) / (high - low)) * (panel.bottom - top);
+        const ticks = [];
+        for (let tick = low; tick <= high; tick += interval) ticks.push(tick);
+        return { y, ticks };
+      }
+
+      function toLine(points) {
+        let isDrawing = false;
+        return points
+          .map(([x, y]) => {
+            if (y == null) {
+              isDrawing = false;
+              return '';
+            }
+            const command = isDrawing ? 'L' : 'M';
+            isDrawing = true;
+            return `${command}${x.toFixed(1)} ${y.toFixed(1)}`;
+          })
+          .join('');
+      }
+
+      function layoutGraph(steps) {
+        const start = steps[0].start.getTime();
+        const end = steps[steps.length - 1].end.getTime();
+        const x = (time) => ((time - start) / HOUR_MS) * HOUR_WIDTH;
+        const rate = (step) => step.precipitation / ((step.end - step.start) / HOUR_MS);
+        const temps = steps.map((step) => step.temp);
+        const tempRange = Math.max(...temps) - Math.min(...temps);
+        const maxRate = Math.max(...steps.map(rate));
+        const maxWind = Math.max(...steps.map((step) => step.gust ?? step.wind));
+
+        const hours = [];
+        for (let time = start; time <= end; time += HOUR_MS) {
+          hours.push({ x: x(time), date: new Date(time), hour: new Date(time).getHours() });
+        }
+
+        return {
+          width: x(end),
+          x,
+          rate,
+          hours,
+          temp: makeScale(TEMP_PANEL, temps, {
+            interval: tempRange > 16 ? 5 : 2,
+            minRange: 8,
+            headroom: 46,
+          }),
+          precip: makeScale(PRECIP_PANEL, [0, maxRate], {
+            interval: maxRate > 8 ? 5 : maxRate > 2 ? 2 : 1,
+            minRange: 2,
+          }),
+          wind: makeScale(WIND_PANEL, [0, maxWind], {
+            interval: maxWind > 20 ? 10 : 5,
+            minRange: 10,
+          }),
+        };
+      }
+
+      function GraphAxis({ layout }) {
+        const labels = (scale, unit = '') =>
+          scale.ticks.map((tick) =>
+            h('text', { x: AXIS_WIDTH - 8, y: scale.y(tick) + 4, 'text-anchor': 'end' }, [
+              `${tick}${unit}`,
+            ]),
+          );
+        const icon = (path, y) =>
+          h('svg', { x: AXIS_WIDTH - 24, y, width: 16, height: 16, viewBox: '0 0 24 24' }, [
+            h('path', { d: path, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }),
+          ]);
+        return h(
+          'svg',
+          { class: 'graph-axis', width: AXIS_WIDTH, height: GRAPH_HEIGHT, 'aria-hidden': 'true' },
+          [
+            icon(ICONS.thermometer, TEMP_PANEL.top + 4),
+            labels(layout.temp, '°'),
+            icon(ICONS.umbrella, PRECIP_PANEL.top - 29),
+            labels(layout.precip),
+            icon(ICONS.wind, WIND_PANEL.top - 29),
+            labels(layout.wind),
+          ],
+        );
+      }
+
+      function GraphPlot({ steps, layout, selected, onSelect }) {
+        const { width, x, rate, hours, temp, precip, wind } = layout;
+        const zero = Math.min(Math.max(temp.y(0) / GRAPH_HEIGHT, 0), 1);
+        const last = steps[steps.length - 1];
+        const line = (scale, getValue) => {
+          const point = (time, step) => {
+            const value = getValue(step);
+            return [x(time), value == null ? null : scale.y(value)];
+          };
+          return toLine([...steps.map((step) => point(step.start, step)), point(last.end, last)]);
+        };
+        // One symbol and one wind arrow for every three hours, or for each longer step.
+        const marked = steps
+          .filter((step) => !step.isHour || step.start.getHours() % 3 === 0)
+          .map((step) => ({ step, x: x(step.start) + (step.isHour ? 1.5 : 3) * HOUR_WIDTH }))
+          .filter((mark) => mark.x < width - 12);
+
+        function selectAt(event) {
+          const offset = event.clientX - event.currentTarget.getBoundingClientRect().left;
+          const index = steps.findLastIndex((step) => x(step.start) <= offset);
+          onSelect(Math.max(index, 0));
+        }
+
+        return h(
+          'svg',
+          {
+            class: 'graph-plot',
+            width,
+            height: GRAPH_HEIGHT,
+            'aria-hidden': 'true',
+            onPointerMove: selectAt,
+            onPointerDown: selectAt,
+          },
+          [
+            h(
+              'linearGradient',
+              {
+                id: 'temp-colors',
+                gradientUnits: 'userSpaceOnUse',
+                x1: 0,
+                x2: 0,
+                y1: 0,
+                y2: GRAPH_HEIGHT,
+              },
+              [
+                h('stop', { offset: zero, 'stop-color': 'var(--warm)' }),
+                h('stop', { offset: zero, 'stop-color': 'var(--blue)' }),
+              ],
+            ),
+            h('rect', {
+              class: 'graph-selected',
+              x: x(steps[selected].start),
+              y: TEMP_PANEL.top,
+              width: x(steps[selected].end) - x(steps[selected].start),
+              height: WIND_PANEL.bottom - TEMP_PANEL.top,
+            }),
+            [temp, precip, wind].map((scale) =>
+              scale.ticks.map((tick) =>
+                h('line', { class: 'grid', x1: 0, x2: width, y1: scale.y(tick), y2: scale.y(tick) }),
+              ),
+            ),
+            hours.map(({ x: left, date, hour }, index) => {
+              const isMidnight = hour === 0;
+              const hasDay = isMidnight || (index === 0 && hour < 18);
+              return [
+                hour % 3 === 0
+                  ? [TEMP_PANEL, PRECIP_PANEL, WIND_PANEL].map((panel) =>
+                      h('line', {
+                        class: isMidnight ? 'grid midnight' : 'grid',
+                        x1: left,
+                        x2: left,
+                        y1: panel.top,
+                        y2: panel.bottom,
+                      }),
+                    )
+                  : null,
+                hour % 3 === 0 && left < width - 8
+                  ? h('text', { x: left, y: 38, 'text-anchor': index ? 'middle' : 'start' }, [
+                      formatHour(date),
+                    ])
+                  : null,
+                hasDay && left < width - 100
+                  ? h('text', { class: 'graph-day', x: left, y: 16 }, formatDay(getDateKey(date)))
+                  : null,
+              ];
+            }),
+            steps.map((step) =>
+              step.precipitation > 0
+                ? h('rect', {
+                    class: 'graph-rain',
+                    x: x(step.start) + 1,
+                    y: precip.y(rate(step)),
+                    width: x(step.end) - x(step.start) - 2,
+                    height: PRECIP_PANEL.bottom - precip.y(rate(step)),
+                  })
+                : null,
+            ),
+            h('path', { class: 'graph-line', stroke: 'url(#temp-colors)', d: line(temp, (step) => step.temp) }),
+            h('path', { class: 'graph-line graph-wind', d: line(wind, (step) => step.wind) }),
+            h('path', { class: 'graph-line graph-gust', d: line(wind, (step) => step.gust) }),
+            marked.map(({ step, x: center }) => {
+              const href = getSymbolIconUrl(step.symbol);
+              // Clear the line across the whole symbol, not only at its center.
+              const highest = Math.min(
+                ...steps
+                  .filter((other) => Math.abs(x(other.start) - center) <= HOUR_WIDTH * 2)
+                  .concat(step)
+                  .map((other) => temp.y(other.temp)),
+              );
+              return [
+                href
+                  ? h('image', { href, x: center - 17, y: highest - 42, width: 34, height: 34 })
+                  : null,
+                step.windFrom == null
+                  ? null
+                  : h('path', {
+                      class: 'graph-arrow',
+                      d: 'M0 8V-8M-4-3L0-8L4-3',
+                      transform: `translate(${center} ${WIND_PANEL.bottom + 18}) rotate(${step.windFrom + 180})`,
+                    }),
+              ];
+            }),
+          ],
+        );
+      }
+
+      function Graph({ steps }) {
+        const [selectedIndex, setSelected] = useState(0);
+        const scroller = useRef(null);
+        const layout = useMemo(() => layoutGraph(steps), [steps]);
+        const selected = Math.min(selectedIndex, steps.length - 1);
+        const step = steps[selected];
+        const time = step.isHour
+          ? formatHour(step.start)
+          : `${formatHour(step.start)}–${formatHour(step.end)}`;
+
+        function moveSelection(event) {
+          const change = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+          if (!change) return;
+          event.preventDefault();
+          const next = Math.min(Math.max(selected + change, 0), steps.length - 1);
+          setSelected(next);
+          const left = layout.x(steps[next].start);
+          const visible = scroller.current.clientWidth - AXIS_WIDTH;
+          const { scrollLeft } = scroller.current;
+          if (left < scrollLeft || left > scrollLeft + visible - 100) {
+            scroller.current.scrollLeft = left - visible / 2;
+          }
+        }
+
+        return h('section', { class: 'card graph' }, [
+          h('div', { class: 'graph-readout', 'aria-live': 'polite' }, [
+            h('strong', null, `${formatDay(getDateKey(step.start))}, ${time}`),
+            h('span', null, getSymbolLabel(step.symbol)),
+            h('div', null, [
+              h(Temp, { value: step.temp }),
+              h(Precipitation, { value: step.precipitation }),
+              h(Wind, { wind: step.wind, gust: step.gust, from: step.windFrom }),
+            ]),
+          ]),
+          h(
+            'div',
+            {
+              class: 'graph-scroll',
+              ref: scroller,
+              tabindex: 0,
+              role: 'group',
+              'aria-label': 'Forecast graph. Use the left and right arrow keys to read each time.',
+              onKeyDown: moveSelection,
+            },
+            [
+              h(GraphAxis, { layout }),
+              h(GraphPlot, { steps, layout, selected, onSelect: setSelected }),
+            ],
+          ),
+          h('ul', { class: 'graph-legend' }, [
+            h('li', { class: 'key-temp' }, 'Temperature °C'),
+            h('li', { class: 'key-rain' }, 'Precipitation mm per hour'),
+            h('li', { class: 'key-wind' }, 'Wind m/s'),
+            h('li', { class: 'key-gust' }, 'Wind gust m/s'),
+          ]),
+        ]);
+      }
+
+      function ViewToggle({ view, onChange }) {
+        return h(
+          'div',
+          { class: 'card toggle', role: 'group', 'aria-label': 'Show forecast as' },
+          ['Table', 'Graph'].map((name) => {
+            const value = name.toLowerCase();
+            return h(
+              'button',
+              { type: 'button', 'aria-pressed': String(view === value), onClick: () => onChange(value) },
+              name,
+            );
+          }),
+        );
+      }
+
       function App() {
         const [status, setStatus] = useState(
           'Search for a place or use your location to see the forecast.',
@@ -1047,8 +1505,9 @@
         const [locationLabel, setLocationLabel] = useState('');
         const [searchQuery, setSearchQuery] = useState('');
         const [isLoading, setIsLoading] = useState(false);
+        const [view, setView] = useState(readView);
 
-        const { now, days } = useMemo(() => summarizeForecast(forecast), [forecast]);
+        const { now, steps, days } = useMemo(() => summarizeForecast(forecast), [forecast]);
 
         async function loadForecastFor(lat, lng, label, options = {}) {
           const { urlMode = 'coords', query = '' } = options;
@@ -1250,19 +1709,30 @@
           now
             ? [
                 h(CurrentConditions, { step: now }),
-                h('div', { class: 'heads', 'aria-hidden': 'true' }, [
-                  h('span', { class: 'period' }, PERIODS[0]),
-                  h('span', { class: 'period wide-only' }, PERIODS[1]),
-                  h('span', { class: 'period wide-only' }, PERIODS[2]),
-                  h('span', { class: 'period day-only' }, 'Day'),
-                  h('span', { class: 'period' }, PERIODS[3]),
-                  h('span', { class: 'number wide-only' }, 'High/low'),
-                  h('span', { class: 'number wide-only' }, 'Precip.'),
-                  h('span', { class: 'number wide-only' }, 'Wind (gust)'),
-                ]),
-                days.map((day, index) =>
-                  h(Day, { key: `${locationLabel} ${day.date}`, day, previous: days[index - 1] }),
-                ),
+                h(ViewToggle, {
+                  view,
+                  onChange: (next) => {
+                    setView(next);
+                    writeView(next);
+                  },
+                }),
+                view === 'graph'
+                  ? h(Graph, { key: locationLabel, steps })
+                  : [
+                      h('div', { class: 'heads', 'aria-hidden': 'true' }, [
+                        h('span', { class: 'period' }, PERIODS[0]),
+                        h('span', { class: 'period wide-only' }, PERIODS[1]),
+                        h('span', { class: 'period wide-only' }, PERIODS[2]),
+                        h('span', { class: 'period day-only' }, 'Day'),
+                        h('span', { class: 'period' }, PERIODS[3]),
+                        h('span', { class: 'number wide-only' }, 'High/low'),
+                        h('span', { class: 'number wide-only' }, 'Precip.'),
+                        h('span', { class: 'number wide-only' }, 'Wind (gust)'),
+                      ]),
+                      days.map((day, index) =>
+                        h(Day, { key: `${locationLabel} ${day.date}`, day, previous: days[index - 1] }),
+                      ),
+                    ],
               ]
             : null,
           h('footer', null, [
