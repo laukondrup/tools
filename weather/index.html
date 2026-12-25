@@ -40,6 +40,31 @@
         font-size: 1.15rem;
       }
 
+      .radar {
+        margin-bottom: 0.6rem;
+      }
+
+      .radar-bars {
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 2rem;
+        border-bottom: 1px solid var(--muted);
+      }
+
+      .radar-bars span {
+        flex: 1;
+        border-radius: 2px 2px 0 0;
+        background: var(--rain, var(--blue));
+      }
+
+      .radar-scale {
+        display: flex;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+
       .layout {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -380,18 +405,77 @@
         return value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
       }
 
-      function Now({ step, steps }) {
+      const MINUTE_MS = 60 * 1000;
+      const RADAR_MINUTES = 90;
+
+      /** Says when rain starts or stops, from the radar's five-minute points. */
+      function describeRadar(radar, step) {
+        const now = Date.now();
+        const points = (radar || []).filter(
+          ({ time }) => time > now - 5 * MINUTE_MS && time <= now + RADAR_MINUTES * MINUTE_MS,
+        );
+        // Too few points left means the data is old.
+        if (points.length < 12) return null;
+        const isSnow = (step.symbol || '').includes('snow') || step.temp <= 0;
+        const name = isSnow ? 'Snow' : 'Rain';
+        const minutes = ({ time }) => Math.max(Math.round((time - now) / MINUTE_MS / 5) * 5, 5);
+        const isWet = ({ rate }) => rate >= 0.1;
+        const firstWet = points.findIndex(isWet);
+        if (firstWet < 0) return { text: `dry for ${RADAR_MINUTES} min` };
+        if (firstWet > 0) return { points, text: `${name} in ${minutes(points[firstWet])} min` };
+        // A gap has to last 15 minutes to count as a stop.
+        const stop = points.findIndex(
+          (_, index) => index + 3 <= points.length && !points.slice(index, index + 3).some(isWet),
+        );
+        return {
+          points,
+          text:
+            stop < 0
+              ? `${name} for the next ${RADAR_MINUTES} min`
+              : `${name} stops in ${minutes(points[stop])} min`,
+        };
+      }
+
+      function RadarBars({ points }) {
+        // Drizzle must show, and a downpour must not flatten everything else.
+        const height = (rate) => Math.min(Math.sqrt(rate / 8), 1) * 100;
+        return h('div', { class: 'radar', 'aria-hidden': 'true' }, [
+          h(
+            'div',
+            { class: 'radar-bars' },
+            points.map(({ time, rate }) =>
+              h('span', { key: time, style: `height: ${rate >= 0.1 ? height(rate) : 0}%` }),
+            ),
+          ),
+          h(
+            'div',
+            { class: 'radar-scale' },
+            ['Now', '30 min', '60 min', '90 min'].map((label) => h('span', null, label)),
+          ),
+        ]);
+      }
+
+      function Now({ step, steps, radar }) {
+        const soon = describeRadar(radar, step);
+        const label = getSymbolLabel(step.symbol);
+        // The radar knows better than the forecast whether it rains right now.
+        const isWetForecast = /rain|sleet|snow/.test(step.symbol || '');
+        let title = label;
+        if (soon?.points) title = soon.text;
+        else if (soon && isWetForecast) title = `Dry for ${RADAR_MINUTES} min`;
+        else if (soon) title = `${label}, ${soon.text}`;
         const feels = Math.round(feelsLike(step.temp, step.wind)) || 0;
         return h('section', { 'aria-label': 'Now' }, [
           h('div', { class: 'now' }, [
             h(WeatherIcon, { symbolCode: step.symbol, size: 62 }),
             h('b', null, `${Math.round(step.temp) || 0}°`),
             h('p', null, [
-              h('strong', null, getSymbolLabel(step.symbol)),
+              h('strong', null, title),
               `Feels like ${feels}°, wind `,
               h(Wind, { wind: step.wind, gust: step.gust, from: step.windFrom }),
             ]),
           ]),
+          soon?.points ? h(RadarBars, { points: soon.points }) : null,
           h(Strip, { steps: steps.slice(1, 25), label: 'The next hours' }),
         ]);
       }
@@ -785,8 +869,10 @@
       }
 
       render(
-        h(WeatherPage, { top: ({ now, steps }) => h(Now, { step: now, steps }) }, (weather) =>
-          h(Forecast, weather),
+        h(
+          WeatherPage,
+          { top: ({ now, steps, radar }) => h(Now, { step: now, steps, radar }) },
+          (weather) => h(Forecast, weather),
         ),
         document.getElementById('app'),
       );

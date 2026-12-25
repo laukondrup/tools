@@ -458,6 +458,37 @@ async function loadForecast({ lat, lng }) {
   return data;
 }
 
+const radarCache = new Map();
+
+/** Rain every five minutes for the next two hours, or null outside the Nordics. */
+async function loadRadar({ lat, lng }) {
+  const key = getCacheKey(lat, lng);
+  const cached = radarCache.get(key);
+  if (cached?.expiresAt > Date.now()) return cached.points;
+
+  const response = await fetch(
+    `https://api.met.no/weatherapi/nowcast/2.0/complete?lat=${lat}&lon=${lng}`,
+  );
+  // 422 means the place is outside the area the radars cover.
+  if (!response.ok && response.status !== 422) {
+    throw new Error(`Radar request failed: ${response.status}`);
+  }
+  const properties = response.ok ? (await response.json()).properties : null;
+  const points =
+    properties?.meta?.radar_coverage === "ok"
+      ? properties.timeseries.map((point) => ({
+          time: Date.parse(point.time),
+          rate: point.data.instant.details.precipitation_rate ?? 0,
+        }))
+      : null;
+  const expiresAt = Date.parse(response.headers.get("Expires"));
+  radarCache.set(key, {
+    points,
+    expiresAt: expiresAt > Date.now() ? expiresAt : Date.now() + 5 * 60 * 1000,
+  });
+  return points;
+}
+
 async function getMyPlace() {
   if (!navigator.geolocation) {
     throw new Error("This browser can’t share your location.");
@@ -670,6 +701,7 @@ function useWeather() {
   const [place, setPlace] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [favorites, setFavorites] = useState(readFavorites);
+  const [radar, setRadar] = useState(null);
   const isFavorite = favorites.some((favorite) => isSamePlace(favorite, place));
 
   const timeZone = place?.tz || HOME_TIME_ZONE;
@@ -744,12 +776,28 @@ function useWeather() {
         // Keep the forecast on screen, and try again next time.
       }
     }
-    const timer = setInterval(refresh, 5 * 60 * 1000);
-    document.addEventListener("visibilitychange", refresh);
+    async function refreshRadar() {
+      if (document.hidden) return;
+      try {
+        const points = await loadRadar(place);
+        if (isCurrent) setRadar(points && [...points]);
+      } catch {
+        // Old radar images mislead, and the forecast still covers the hour.
+        if (isCurrent) setRadar(null);
+      }
+    }
+    function refreshAll() {
+      void refresh();
+      void refreshRadar();
+    }
+    setRadar(null);
+    void refreshRadar();
+    const timer = setInterval(refreshAll, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", refreshAll);
     return () => {
       isCurrent = false;
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", refreshAll);
     };
   }, [place]);
 
@@ -759,6 +807,7 @@ function useWeather() {
     now,
     steps,
     days,
+    radar,
     timeZone,
     isLoading,
     favorites,
