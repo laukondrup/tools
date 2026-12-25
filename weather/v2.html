@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Weather: Calendar</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#eef5ff" />
+    <link rel="stylesheet" href="./shared.css" />
+    <link rel="stylesheet" href="./alerts.css" />
+    <style>
+      .calendar {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 0.35rem;
+        margin-top: 1.25rem;
+      }
+
+      .calendar > span {
+        color: var(--muted);
+        font-size: 0.85rem;
+        text-align: center;
+      }
+
+      .tile {
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 0.35rem;
+        height: auto;
+        min-height: 6.5rem;
+        padding: 0.5rem 0.15rem;
+      }
+
+      .tile.calm {
+        color: var(--muted);
+        font-weight: 400;
+      }
+
+      .tile.calm:hover {
+        background: var(--sky);
+      }
+
+      .tile.notice:hover {
+        background: var(--notice);
+      }
+
+      .tile.severe:hover {
+        background: var(--severe);
+      }
+
+      .tile[aria-pressed='true'] {
+        outline: 3px solid var(--blue);
+        outline-offset: 1px;
+      }
+
+      .tile b {
+        font-size: 1.1rem;
+      }
+
+      .tile.today b {
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+
+      .tile div {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.25rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <script type="module">
+      import { h, render } from 'https://esm.sh/preact@10.26.6';
+      import { useState } from 'https://esm.sh/preact@10.26.6/hooks';
+      import { Icon, WeatherPage } from './shared.js';
+      import { DayDetails, VersionNav, findAlerts, levelClass } from './alerts.js';
+
+      const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+      function Forecast({ days, steps, timeZone }) {
+        const [picked, setPicked] = useState(null);
+        const rated = findAlerts(days, steps, timeZone);
+        const selected =
+          rated.find((day) => day.date === picked) || rated.find((day) => day.level) || rated[0];
+        const firstColumn = ((new Date(`${rated[0].date}T00:00:00`).getDay() + 6) % 7) + 1;
+
+        return [
+          h('div', { class: 'calendar' }, [
+            WEEKDAYS.map((name) => h('span', { 'aria-hidden': 'true' }, name)),
+            rated.map((day, index) => {
+              const alerts = day.alerts.map((alert) => alert.name).join(', ') || 'nothing special';
+              return h(
+                'button',
+                {
+                  key: day.date,
+                  type: 'button',
+                  class: `card tile ${levelClass(day.level)}${day.away === 0 ? ' today' : ''}`,
+                  style: index === 0 ? `grid-column: ${firstColumn}` : null,
+                  'aria-pressed': String(day === selected),
+                  'aria-label': `${day.weekday} ${day.dayOfMonth}: ${alerts}`,
+                  onClick: () => setPicked(day.date),
+                },
+                [
+                  h('b', null, day.dayOfMonth),
+                  day.level
+                    ? h('div', null, [
+                        day.alerts
+                          .slice(0, 3)
+                          .map((alert) => h(Icon, { key: alert.kind, path: alert.icon, size: 22 })),
+                      ])
+                    : h('span', null, `${Math.round(day.high) || 0}°`),
+                ],
+              );
+            }),
+          ]),
+          h(DayDetails, { day: selected, timeZone }),
+        ];
+      }
+
+      render(
+        [
+          h(WeatherPage, null, (weather) => h(Forecast, weather)),
+          h(VersionNav, { current: 'Calendar' }),
+        ],
+        document.getElementById('app'),
+      );
+    </script>
+  </body>
+</html>
