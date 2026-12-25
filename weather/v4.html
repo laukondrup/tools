@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Weather: Day bars</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#eef5ff" />
+    <link rel="stylesheet" href="./shared.css" />
+    <link rel="stylesheet" href="./alerts.css" />
+    <style>
+      .bars {
+        margin-top: 1.25rem;
+        padding: 0.75rem;
+      }
+
+      .bar-row {
+        display: grid;
+        grid-template-columns: 5.75rem minmax(0, 1fr);
+        gap: 0.5rem;
+        align-items: center;
+      }
+
+      .bar-row + .bar-row {
+        border-top: 1px solid var(--line);
+      }
+
+      .bar-day {
+        padding: 0.5rem 0;
+        font-weight: 600;
+      }
+
+      .bar-row.calm .bar-day {
+        color: var(--muted);
+        font-weight: 400;
+      }
+
+      .bar-day small {
+        display: block;
+        color: var(--muted);
+        font-weight: 400;
+      }
+
+      .scale {
+        display: flex;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      /* Darker before 6 and after 18, with a line at noon. */
+      .lanes {
+        display: grid;
+        align-content: center;
+        gap: 3px;
+        align-self: stretch;
+        min-height: 2.25rem;
+        padding: 3px 0;
+        background:
+          linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat,
+          linear-gradient(90deg, #e9eef5 25%, #f8fafc 25% 75%, #e9eef5 75%);
+      }
+
+      .lane {
+        position: relative;
+        height: 1.9rem;
+      }
+
+      .block {
+        position: absolute;
+        inset-block: auto 0;
+        height: 0.55rem;
+        border-radius: 3px;
+      }
+
+      .lane-label {
+        position: absolute;
+        top: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
+        font-size: 0.8rem;
+        line-height: 1.25rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <script type="module">
+      import { h, render } from 'https://esm.sh/preact@10.26.6';
+      import { Icon, WeatherPage } from './shared.js';
+      import { VersionNav, findAlerts, levelClass } from './alerts.js';
+
+      const HOUR_MS = 60 * 60 * 1000;
+      const percent = (hours) => `${((hours / 24) * 100).toFixed(2)}%`;
+
+      // Joins steps that follow each other, and stops at midnight.
+      function toBlocks(steps) {
+        const blocks = [];
+        for (const step of steps) {
+          const minutes = Number(step.local.label.split(':')[1] || 0);
+          const from = step.local.hour + minutes / 60;
+          const to = Math.min(from + (step.end - step.start) / HOUR_MS, 24);
+          const last = blocks[blocks.length - 1];
+          if (last && from - last.to < 0.01) last.to = to;
+          else blocks.push({ from, to });
+        }
+        return blocks;
+      }
+
+      function Lane({ alert }) {
+        // A temperature change has no hours of its own.
+        const blocks = alert.steps.length ? toBlocks(alert.steps) : [{ from: 0, to: 24 }];
+        // Late in the day there is no room to the right, so the label ends with the day instead.
+        const position = blocks[0].from > 9 ? 'right: 0' : `left: ${percent(blocks[0].from)}`;
+        return h('div', { class: 'lane', title: `${alert.name} ${alert.value} ${alert.time}` }, [
+          blocks.map(({ from, to }) =>
+            h('span', {
+              class: `block ${levelClass(alert.level)}`,
+              style: `left: ${percent(from)}; width: ${percent(to - from)}`,
+            }),
+          ),
+          h('span', { class: 'lane-label', style: position }, [
+            h(Icon, { path: alert.icon, size: 16 }),
+            `${alert.name} ${alert.value}`,
+          ]),
+        ]);
+      }
+
+      function Forecast({ days, steps, timeZone }) {
+        const rated = findAlerts(days, steps, timeZone);
+        return h('section', { class: 'card bars' }, [
+          h('div', { class: 'bar-row' }, [
+            h('span'),
+            h(
+              'div',
+              { class: 'scale', 'aria-hidden': 'true' },
+              ['00', '06', '12', '18', '24'].map((hour) => h('span', null, hour)),
+            ),
+          ]),
+          rated.map((day) =>
+            h('div', { key: day.date, class: `bar-row ${day.level ? '' : 'calm'}` }, [
+              h('div', { class: 'bar-day' }, [
+                day.away < 2 ? day.name : `${day.weekday.slice(0, 3)} ${day.dayOfMonth}`,
+                h('small', null, `${Math.round(day.high) || 0}° / ${Math.round(day.low) || 0}°`),
+              ]),
+              h(
+                'div',
+                { class: 'lanes' },
+                day.alerts.map((alert) => h(Lane, { key: alert.kind, alert })),
+              ),
+            ]),
+          ),
+        ]);
+      }
+
+      render(
+        [
+          h(WeatherPage, null, (weather) => h(Forecast, weather)),
+          h(VersionNav, { current: 'Day bars' }),
+        ],
+        document.getElementById('app'),
+      );
+    </script>
+  </body>
+</html>
