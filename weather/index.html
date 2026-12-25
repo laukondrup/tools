@@ -7,7 +7,7 @@
     <meta name="description" content="Weather for any place, with data from yr.no" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <meta name="theme-color" content="#e2ece4" />
+    <meta name="theme-color" content="#bdccd0" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
@@ -18,19 +18,26 @@
       .now {
         display: flex;
         align-items: center;
-        gap: 0.6rem;
-        margin: 0.25rem 0 0.6rem;
+        gap: 0.7rem;
+        margin: 0 0 0.6rem;
       }
 
       .now > b {
-        font-size: 3.25rem;
+        font-size: 3.5rem;
         line-height: 1;
-        letter-spacing: -0.03em;
+        letter-spacing: -0.04em;
       }
 
       .now p {
-        margin: 0 0 0 0.4rem;
+        margin: 0;
+        color: var(--muted);
         line-height: 1.35;
+      }
+
+      .now strong {
+        display: block;
+        color: var(--text);
+        font-size: 1.15rem;
       }
 
       .layout {
@@ -40,19 +47,25 @@
       }
 
       .day {
-        margin-bottom: 3px;
-        border-radius: 8px;
-        background: var(--card);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .day:last-child {
+        border-bottom: 0;
+      }
+
+      /* Room between Sunday and Monday, so the weeks show. */
+      .day.is-monday:not(:first-child) {
+        margin-top: 0.4rem;
       }
 
       .day summary {
         display: grid;
-        grid-template-columns: 3.4rem repeat(4, 1.75rem) 1.9rem minmax(1.5rem, 1fr) 1.9rem 3rem;
+        grid-template-columns: 3.6rem repeat(4, 1.8rem) minmax(5rem, 1fr) 3.1rem;
+        grid-template-rows: 2.3rem;
         align-items: center;
-        gap: 0 0.15rem;
-        min-height: 2.5rem;
-        padding: 0 0.6rem;
-        border-radius: 8px;
+        padding: 0 0.5rem;
+        border-radius: 10px;
         list-style: none;
         cursor: pointer;
         font-variant-numeric: tabular-nums;
@@ -62,44 +75,56 @@
         display: none;
       }
 
-      .day strong {
-        white-space: nowrap;
-      }
-
-      .day-low,
-      .day-rain {
-        text-align: right;
-      }
-
-      .day-low {
-        grid-column: 6;
-        padding-right: 0.25rem;
-        opacity: 0.8;
-      }
-
-      .day-high {
-        padding-left: 0.25rem;
+      .day-name {
         font-weight: 600;
-      }
-
-      .day-rain {
-        font-size: 0.85rem;
         white-space: nowrap;
       }
 
+      .day-name i {
+        opacity: 0.65;
+        font-style: normal;
+        font-weight: 400;
+      }
+
+      /* The scale leaves room for a number on each side of the coldest and warmest day. */
       .range {
+        grid-column: 6;
         position: relative;
-        height: 0.35rem;
-        border-radius: 1rem;
-        background: rgb(17 35 29 / 12%);
+        height: 1.25rem;
+        margin: 0 2rem 0 2.2rem;
       }
 
       .range span {
         position: absolute;
-        inset-block: 0;
+        inset-block: 0.45rem;
         min-width: 0.35rem;
         border-radius: 1rem;
         background: currentColor;
+      }
+
+      .range b,
+      .range i {
+        position: absolute;
+        top: -0.45rem;
+        line-height: 1.25rem;
+        font-style: normal;
+      }
+
+      .range i {
+        right: calc(100% + 0.3rem);
+        opacity: 0.7;
+      }
+
+      .range b {
+        left: calc(100% + 0.3rem);
+      }
+
+      .day-rain {
+        grid-column: 7;
+        color: var(--rain, var(--blue));
+        font-size: 0.85rem;
+        text-align: right;
+        white-space: nowrap;
       }
 
       .day-alerts {
@@ -107,7 +132,7 @@
         flex-wrap: wrap;
         grid-column: 1 / -1;
         gap: 0.1rem 0.9rem;
-        padding-bottom: 0.4rem;
+        padding-bottom: 0.45rem;
         font-size: 0.9rem;
         line-height: 1.2;
       }
@@ -118,10 +143,17 @@
         gap: 0.3rem;
       }
 
+      .day.is-notice,
+      .day.is-severe {
+        margin-block: 0.2rem;
+        border: 0;
+        border-radius: 10px;
+      }
+
       .day.is-notice {
         --cloud: #fff;
-        --cloud-dark: #fff3e6;
-        --sun: #ffe45c;
+        --cloud-dark: #fff1df;
+        --sun: #fff07a;
         --moon: var(--text);
         --rain: var(--text);
         background: var(--notice);
@@ -137,36 +169,43 @@
         color: #fff;
       }
 
-      .is-severe .range {
-        background: rgb(255 255 255 / 25%);
-      }
-
       .strip {
         display: flex;
         overflow-x: auto;
         margin: 0;
-        padding: 0 0.6rem 0.6rem;
+        padding: 0;
         font-size: 0.9rem;
         font-variant-numeric: tabular-nums;
         list-style: none;
+        scrollbar-width: none;
+      }
+
+      .day .strip {
+        padding: 0.25rem 0 0.6rem;
       }
 
       .strip li {
         display: grid;
-        flex: 1 0 auto;
+        flex: 1 0 3.1rem;
+        align-content: start;
         justify-items: center;
-        gap: 0.15rem;
-        min-width: 3.1rem;
+        gap: 0.1rem;
       }
 
-      .strip b {
-        font-size: 1.05rem;
+      .strip li > span {
+        opacity: 0.75;
+        font-size: 0.8rem;
+        white-space: nowrap;
       }
 
       .strip small {
         min-height: 1rem;
-        font-size: 0.8rem;
+        font-size: 0.75rem;
         white-space: nowrap;
+      }
+
+      .strip .strip-rain {
+        color: var(--rain, var(--blue));
       }
 
       .graph {
@@ -224,7 +263,7 @@
       }
 
       .graph-selected {
-        fill: var(--sky);
+        fill: var(--selected);
       }
 
       .graph-line {
@@ -305,12 +344,12 @@
 
       @media (max-width: 360px) {
         .day summary {
-          grid-template-columns: 3.3rem repeat(4, 1.4rem) 1.9rem minmax(0.75rem, 1fr) 1.8rem 2.6rem;
-          padding: 0 0.4rem;
+          grid-template-columns: 3.3rem repeat(4, 1.45rem) minmax(4.5rem, 1fr) 2.7rem;
+          padding: 0 0.3rem;
         }
 
-        .day .symbol {
-          max-width: 100%;
+        .day summary .symbol {
+          width: 24px;
         }
       }
     </style>
@@ -341,42 +380,46 @@
         return value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
       }
 
-      function Now({ step }) {
+      function Now({ step, steps }) {
         const feels = Math.round(feelsLike(step.temp, step.wind)) || 0;
-        const rain = step.precipitation
-          ? `${Math.round(step.precipitation * 10) / 10} mm this hour`
-          : 'dry';
-        return h('section', { class: 'now', 'aria-label': 'Now' }, [
-          h(WeatherIcon, { symbolCode: step.symbol, size: 60 }),
-          h('b', null, h(Temp, { value: step.temp })),
-          h('p', null, [
-            `${getSymbolLabel(step.symbol)}, ${rain}`,
-            h('br'),
-            `Feels like ${feels}°, `,
-            h(Wind, { wind: step.wind, gust: step.gust, from: step.windFrom }),
+        return h('section', { 'aria-label': 'Now' }, [
+          h('div', { class: 'now' }, [
+            h(WeatherIcon, { symbolCode: step.symbol, size: 62 }),
+            h('b', null, `${Math.round(step.temp) || 0}°`),
+            h('p', null, [
+              h('strong', null, getSymbolLabel(step.symbol)),
+              `Feels like ${feels}°, wind `,
+              h(Wind, { wind: step.wind, gust: step.gust, from: step.windFrom }),
+            ]),
           ]),
+          h(Strip, { steps: steps.slice(1, 25), label: 'The next hours' }),
         ]);
       }
 
-      function Strip({ steps }) {
+      function Strip({ steps, label, hasWind = false }) {
+        const isWet = steps.some((step) => step.precipitation > 0);
         return h(
           'ul',
-          { class: 'strip', tabindex: 0, 'aria-label': 'Hour by hour' },
+          { class: 'strip', tabindex: 0, 'aria-label': label },
           steps.map((step) =>
             h('li', { key: step.start.getTime() }, [
               h('span', null, formatTime(step)),
-              h(WeatherIcon, { symbolCode: step.symbol, size: 28 }),
+              h(WeatherIcon, { symbolCode: step.symbol, size: 26 }),
               h('b', null, `${Math.round(step.temp) || 0}°`),
-              h(
-                'small',
-                null,
-                step.precipitation ? `${Math.round(step.precipitation * 10) / 10} mm` : '',
-              ),
-              h(
-                'small',
-                null,
-                h(Wind, { wind: step.wind, gust: step.gust, from: step.windFrom, unit: '' }),
-              ),
+              isWet
+                ? h(
+                    'small',
+                    { class: 'strip-rain' },
+                    step.precipitation ? `${formatRain(step.precipitation)} mm` : '',
+                  )
+                : null,
+              hasWind
+                ? h(
+                    'small',
+                    null,
+                    h(Wind, { wind: step.wind, gust: step.gust, from: step.windFrom, unit: '' }),
+                  )
+                : null,
             ]),
           ),
         );
@@ -385,54 +428,57 @@
       function Day({ day, coldest, warmest }) {
         const percent = (temp) => ((temp - coldest) / Math.max(warmest - coldest, 1)) * 100;
         const degrees = (temp) => `${Math.round(temp) || 0}°`;
-        return h('details', { class: `day is-${levelClass(day.level)}` }, [
-          h('summary', null, [
-            h(
-              'strong',
-              null,
-              day.away === 0 ? 'Today' : `${day.weekday.slice(0, 3)} ${day.dayOfMonth}`,
-            ),
-            day.symbols.map((symbolCode, index) =>
-              symbolCode
+        return h(
+          'details',
+          { class: `day is-${levelClass(day.level)} is-${day.weekday.toLowerCase()}` },
+          [
+            h('summary', null, [
+              h('span', { class: 'day-name' }, [
+                day.away === 0 ? 'Today' : day.weekday.slice(0, 3),
+                day.away === 0 ? null : h('i', null, ` ${day.dayOfMonth}`),
+              ]),
+              day.symbols.map((symbolCode, index) =>
+                symbolCode
+                  ? h(
+                      'span',
+                      { style: `grid-column: ${index + 2}` },
+                      h(WeatherIcon, { symbolCode, size: 28 }),
+                    )
+                  : null,
+              ),
+              h(
+                'span',
+                { class: 'range' },
+                h(
+                  'span',
+                  { style: `left: ${percent(day.low)}%; right: ${100 - percent(day.high)}%` },
+                  [h('i', null, degrees(day.low)), h('b', null, degrees(day.high))],
+                ),
+              ),
+              h(
+                'span',
+                { class: 'day-rain' },
+                day.precipitation >= 0.05 ? `${formatRain(day.precipitation)} mm` : '',
+              ),
+              day.alerts.length
                 ? h(
                     'span',
-                    { style: `grid-column: ${index + 2}` },
-                    h(WeatherIcon, { symbolCode, size: 28 }),
+                    { class: 'day-alerts' },
+                    day.alerts.map((alert) =>
+                      h('span', { key: alert.kind }, [
+                        h(Icon, { path: alert.icon, size: 16 }),
+                        h('b', null, alert.name),
+                        // The rain is already on the line above.
+                        alert.kind === 'rain' ? null : alert.value,
+                        ` ${alert.time}`,
+                      ]),
+                    ),
                   )
                 : null,
-            ),
-            h('span', { class: 'day-low' }, degrees(day.low)),
-            h(
-              'span',
-              { class: 'range' },
-              h('span', {
-                style: `left: ${percent(day.low)}%; right: ${100 - percent(day.high)}%`,
-              }),
-            ),
-            h('span', { class: 'day-high' }, degrees(day.high)),
-            h(
-              'span',
-              { class: 'day-rain' },
-              day.precipitation >= 0.05 ? `${formatRain(day.precipitation)} mm` : '',
-            ),
-            day.alerts.length
-              ? h(
-                  'span',
-                  { class: 'day-alerts' },
-                  day.alerts.map((alert) =>
-                    h('span', { key: alert.kind }, [
-                      h(Icon, { path: alert.icon, size: 16 }),
-                      h('b', null, alert.name),
-                      // The rain is already on the line above.
-                      alert.kind === 'rain' ? null : alert.value,
-                      ` ${alert.time}`,
-                    ]),
-                  ),
-                )
-              : null,
-          ]),
-          h(Strip, { steps: day.steps }),
-        ]);
+            ]),
+            h(Strip, { steps: day.steps, label: 'Hour by hour', hasWind: true }),
+          ],
+        );
       }
 
       const HOUR_MS = 60 * 60 * 1000;
@@ -720,14 +766,13 @@
         ]);
       }
 
-      function Forecast({ place, now, steps, days, timeZone }) {
+      function Forecast({ place, steps, days, timeZone }) {
         const rated = findAlerts(days, steps, timeZone);
         const coldest = Math.min(...days.map((day) => day.low));
         const warmest = Math.max(...days.map((day) => day.high));
         const key = `${place.lat},${place.lng}`;
 
         return [
-          h(Now, { step: now }),
           h('div', { class: 'layout' }, [
             h(
               'div',
@@ -740,7 +785,9 @@
       }
 
       render(
-        h(WeatherPage, null, (weather) => h(Forecast, weather)),
+        h(WeatherPage, { top: ({ now, steps }) => h(Now, { step: now, steps }) }, (weather) =>
+          h(Forecast, weather),
+        ),
         document.getElementById('app'),
       );
     </script>

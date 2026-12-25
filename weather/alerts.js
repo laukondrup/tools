@@ -112,7 +112,7 @@ export const HAZARDS = [
     icon: "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M19 5l-1.500 1.500M6.500 17.500L5 19",
     rate: (step) =>
       ["clearsky", "fair", "partlycloudy"].some((sky) => has(step, sky))
-        ? pick(step.uv, 6, 8)
+        ? pick(step.uv, 6, Infinity)
         : 0,
     describe: (steps) => `UV ${Math.round(largest(steps, (step) => step.uv))}`,
   },

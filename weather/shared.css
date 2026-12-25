@@ -1,20 +1,19 @@
-/* Mint and ink. Color is saved for what matters: orange and crimson days. */
+/* The sky at the top follows the weather. Below it, color is saved for days that matter. */
 :root {
   color-scheme: light;
-  --bg: #e2ece4;
-  --card: #f4f8f4;
-  --sky: #d0dfd4;
-  --selected: #b9cfc0;
-  --line: #cddad0;
-  --text: #11231d;
-  --muted: #4b5f56;
-  --blue: #0a627f;
-  --warm: var(--text);
+  --bg: #f3f4ee;
+  --card: #ffffff;
+  --selected: #d9e2dc;
+  --line: #dadfd8;
+  --text: #14242b;
+  --muted: #5a6a6c;
+  --blue: #0b6a9e;
   --wind: #6b5b95;
-  --sun: #f5a700;
-  --cloud: #9db3a7;
-  --cloud-dark: #6f8a7d;
-  --notice: #ff9d4d;
+  --sun: #f7a800;
+  --moon: #6d80b0;
+  --cloud: #a9b8bb;
+  --cloud-dark: #71868b;
+  --notice: #ffb35c;
   --severe: #b3123f;
 }
 
@@ -32,10 +31,58 @@ body {
   min-height: 100vh;
 }
 
-.page {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 1rem 1rem 2rem;
+.sky,
+.below {
+  /* The color fills the window, and the content keeps to the middle. */
+  padding-inline: max(0.75rem, (100% - 1100px) / 2);
+}
+
+.sky {
+  padding-block: 0.35rem 0.6rem;
+  transition: background 0.4s;
+}
+
+.sky.is-clear {
+  --cloud: #ffffff;
+  --cloud-dark: #e6f1f5;
+  --sun: #ffc21a;
+  --muted: #234653;
+  background: #8ecbe6;
+}
+
+.sky.is-cloudy {
+  --cloud: #ffffff;
+  --cloud-dark: #7b9198;
+  --muted: #3a4f56;
+  background: #bdccd0;
+}
+
+.sky.is-rain {
+  --cloud: #ffffff;
+  --cloud-dark: #dfe9ec;
+  --rain: #14242b;
+  --muted: #203c46;
+  background: #86a9b5;
+}
+
+.sky.is-night {
+  --text: #f2f5f3;
+  --muted: #a9bcc6;
+  --blue: #8fd0f2;
+  --rain: #8fd0f2;
+  --line: #365061;
+  --cloud: #8398a5;
+  --cloud-dark: #a9bcc6;
+  --moon: #ffe3a1;
+  background: #15303f;
+}
+
+.sky > * {
+  color: var(--text);
+}
+
+.below {
+  padding-block: 0.5rem 1.5rem;
 }
 
 svg {
@@ -103,7 +150,7 @@ button {
 }
 
 button:hover {
-  background: var(--sky);
+  background: rgb(128 155 165 / 25%);
 }
 
 button:disabled {
@@ -135,7 +182,7 @@ button:disabled {
 
 .places li:hover,
 .places li[aria-selected="true"] {
-  background: var(--sky);
+  background: rgb(128 155 165 / 25%);
 }
 
 .places span {
@@ -155,16 +202,17 @@ button:disabled {
 .favorites button {
   flex: none;
   height: 2rem;
-  background: var(--card);
+  background: rgb(128 155 165 / 20%);
   font-weight: 400;
 }
 
 .favorites button:hover {
-  background: var(--sky);
+  background: rgb(128 155 165 / 25%);
 }
 
 .favorites button[aria-current] {
-  background: var(--selected);
+  background: rgb(128 155 165 / 45%);
+  font-weight: 600;
 }
 
 /* Loading is short, so dimming the whole row would only flicker. */
@@ -204,7 +252,7 @@ h1 small {
 }
 
 .warm {
-  color: var(--warm);
+  color: inherit;
 }
 
 .cold,
@@ -236,28 +284,6 @@ footer {
 
 footer a {
   color: var(--blue);
-}
-
-@media (max-width: 760px) {
-  .page {
-    padding: 0.35rem 0.6rem 1.5rem;
-  }
-}
-
-@media (max-width: 380px) {
-  .hours {
-    padding-inline: 0.75rem;
-  }
-
-  .hours th,
-  .hours td {
-    padding-left: 0.35rem;
-    font-size: 0.9rem;
-  }
-
-  .hours th:first-child {
-    padding-left: 0;
-  }
 }
 
 .symbol {
@@ -308,4 +334,12 @@ footer a {
   overflow: hidden;
   opacity: 0;
   pointer-events: none;
+}
+
+/* The search field stays light on every sky. */
+.search {
+  --text: #14242b;
+  --muted: #5a6a6c;
+  --blue: #0b6a9e;
+  color: var(--text);
 }

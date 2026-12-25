@@ -337,6 +337,42 @@ export function formatTime(step) {
     : `${step.local.label}–${step.localEnd.label}`;
 }
 
+/** How high the sun stands, in degrees. Below zero it has set. */
+function sunHeight(date, { lat, lng }) {
+  const rad = Math.PI / 180;
+  const days = date.getTime() / 86400000 - 10957.5;
+  const mean = (357.529 + 0.98560028 * days) * rad;
+  const longitude =
+    (280.459 +
+      0.98564736 * days +
+      1.915 * Math.sin(mean) +
+      0.02 * Math.sin(2 * mean)) *
+    rad;
+  const tilt = 23.439 * rad;
+  const declination = Math.asin(Math.sin(tilt) * Math.sin(longitude));
+  const ascension = Math.atan2(
+    Math.cos(tilt) * Math.sin(longitude),
+    Math.cos(longitude),
+  );
+  const sidereal = (280.46062 + 360.98564737 * days + lng) * rad;
+  return (
+    Math.asin(
+      Math.sin(lat * rad) * Math.sin(declination) +
+        Math.cos(lat * rad) *
+          Math.cos(declination) *
+          Math.cos(sidereal - ascension),
+    ) / rad
+  );
+}
+
+/** Names the sky over a place right now, for the color of the header. */
+function describeSky(step, place) {
+  if (!step) return "cloudy";
+  if (sunHeight(new Date(), place) < -4) return "night";
+  if (step.precipitation > 0) return "rain";
+  return /clearsky|fair|partly/.test(step.symbol) ? "clear" : "cloudy";
+}
+
 export function Icon({ path, size = 20, rotate, class: className }) {
   return h(
     "svg",
@@ -737,7 +773,8 @@ function useWeather() {
 }
 
 // Everything around a forecast. `children` is a function that draws the forecast.
-export function WeatherPage({ children }) {
+/** `top` draws inside the sky, `children` below it. Both are functions. */
+export function WeatherPage({ top, children }) {
   const weather = useWeather();
   const { status, place, now, isLoading, favorites, isFavorite } = weather;
   const { toggleFavorite, selectPlace, searchPlace, locate } = weather;
@@ -755,135 +792,149 @@ export function WeatherPage({ children }) {
     h(Icon, { path: ICONS.locate, size: 22 }),
   );
 
-  return h("main", { class: "page" }, [
-    h("div", { class: "toolbar" }, [
-      isOpen
-        ? null
-        : h("h1", null, [
-            place.name,
-            place.region ? h("small", null, ` ${place.region}`) : null,
-          ]),
-      // Always here, so a tap can focus it at once. Phones only open the
-      // keyboard for a focus that happens during the tap.
-      h(PlaceSearch, {
-        key: "search",
-        isLoading,
-        isOpen,
-        onSelect: (found) => {
-          setIsSearching(false);
-          void selectPlace(found);
-        },
-        onSearch: (query) => {
-          setIsSearching(false);
-          void searchPlace(query);
-        },
-      }),
-      isOpen
-        ? null
-        : h(
-            "button",
-            {
-              type: "button",
-              class: "star",
-              "aria-label": "Favorite",
-              "aria-pressed": String(isFavorite),
-              onClick: toggleFavorite,
-            },
-            h(Icon, { path: ICONS.star, size: 22 }),
-          ),
-      isOpen && place ? null : locateButton,
-      isOpen
-        ? null
-        : h(
-            "button",
-            {
-              type: "button",
-              "aria-label": "Search for a place",
-              onClick: () => {
-                document.querySelector(".search input").focus();
-                setIsSearching(true);
-              },
-            },
-            h(Icon, { path: ICONS.search, size: 22 }),
-          ),
-      isOpen && place
-        ? h(
-            "button",
-            { type: "button", onClick: () => setIsSearching(false) },
-            "Cancel",
-          )
-        : null,
-    ]),
-    favorites.length
-      ? h(
-          "nav",
-          { class: "favorites", "aria-label": "Favorites" },
-          favorites.map((favorite) =>
-            h(
+  const sky = describeSky(now, place);
+  useEffect(() => {
+    const header = document.querySelector(".sky");
+    document.querySelector('meta[name="theme-color"]').content =
+      getComputedStyle(header).backgroundColor;
+  }, [sky]);
+
+  return h("main", null, [
+    h("header", { class: `sky is-${sky}` }, [
+      h("div", { class: "toolbar" }, [
+        isOpen
+          ? null
+          : h("h1", null, [
+              place.name,
+              place.region
+                ? h("small", null, ` ${place.region.split(", ").pop()}`)
+                : null,
+            ]),
+        // Always here, so a tap can focus it at once. Phones only open the
+        // keyboard for a focus that happens during the tap.
+        h(PlaceSearch, {
+          key: "search",
+          isLoading,
+          isOpen,
+          onSelect: (found) => {
+            setIsSearching(false);
+            void selectPlace(found);
+          },
+          onSearch: (query) => {
+            setIsSearching(false);
+            void searchPlace(query);
+          },
+        }),
+        isOpen
+          ? null
+          : h(
               "button",
               {
-                key: `${favorite.lat},${favorite.lng}`,
                 type: "button",
-                title: favorite.region || null,
-                "aria-current": isSamePlace(favorite, place) ? "true" : null,
-                disabled: isLoading,
-                onClick: () => selectPlace(favorite),
+                class: "star",
+                "aria-label": "Favorite",
+                "aria-pressed": String(isFavorite),
+                onClick: toggleFavorite,
               },
-              favorite.name,
+              h(Icon, { path: ICONS.star, size: 22 }),
             ),
-          ),
-        )
-      : null,
-    h(
-      "div",
-      { role: "status" },
-      status ? h("p", { class: "card message" }, status) : null,
-    ),
-    now ? children(weather) : null,
-    now && weather.isAway
-      ? h("p", { class: "note" }, `Times are local to ${place.name}.`)
-      : null,
-    now && !place.tz
-      ? h("p", { class: "note" }, "Times are in your own time zone.")
-      : null,
-    h("footer", null, [
-      "Weather data from ",
+        isOpen && place ? null : locateButton,
+        isOpen
+          ? null
+          : h(
+              "button",
+              {
+                type: "button",
+                "aria-label": "Search for a place",
+                onClick: () => {
+                  document.querySelector(".search input").focus();
+                  setIsSearching(true);
+                },
+              },
+              h(Icon, { path: ICONS.search, size: 22 }),
+            ),
+        isOpen && place
+          ? h(
+              "button",
+              { type: "button", onClick: () => setIsSearching(false) },
+              "Cancel",
+            )
+          : null,
+      ]),
+      favorites.length
+        ? h(
+            "nav",
+            { class: "favorites", "aria-label": "Favorites" },
+            favorites.map((favorite) =>
+              h(
+                "button",
+                {
+                  key: `${favorite.lat},${favorite.lng}`,
+                  type: "button",
+                  title: favorite.region || null,
+                  "aria-current": isSamePlace(favorite, place) ? "true" : null,
+                  disabled: isLoading,
+                  onClick: () => selectPlace(favorite),
+                },
+                favorite.name,
+              ),
+            ),
+          )
+        : null,
+      now ? top(weather) : null,
+    ]),
+    h("div", { class: "below" }, [
       h(
-        "a",
-        { href: "https://www.yr.no/", target: "_blank", rel: "noreferrer" },
-        "Yr",
+        "div",
+        { role: "status" },
+        status ? h("p", { class: "card message" }, status) : null,
       ),
-      " / MET Norway, summarized by day. Not an official Yr app. Places from ",
-      h(
-        "a",
-        {
-          href: "https://open-meteo.com/",
-          target: "_blank",
-          rel: "noreferrer",
-        },
-        "Open-Meteo",
-      ),
-      " / GeoNames and ",
-      h(
-        "a",
-        {
-          href: "https://www.openstreetmap.org/copyright",
-          target: "_blank",
-          rel: "noreferrer",
-        },
-        "OpenStreetMap",
-      ),
-      ". Forecast and GeoNames data licensed under ",
-      h(
-        "a",
-        {
-          href: "https://creativecommons.org/licenses/by/4.0/",
-          target: "_blank",
-          rel: "noreferrer",
-        },
-        "CC BY 4.0",
-      ),
-      ".",
+      now ? children(weather) : null,
+      now && weather.isAway
+        ? h("p", { class: "note" }, `Times are local to ${place.name}.`)
+        : null,
+      now && !place.tz
+        ? h("p", { class: "note" }, "Times are in your own time zone.")
+        : null,
+      h("footer", null, [
+        "Weather data from ",
+        h(
+          "a",
+          { href: "https://www.yr.no/", target: "_blank", rel: "noreferrer" },
+          "Yr",
+        ),
+        " / MET Norway, summarized by day. Not an official Yr app. Places from ",
+        h(
+          "a",
+          {
+            href: "https://open-meteo.com/",
+            target: "_blank",
+            rel: "noreferrer",
+          },
+          "Open-Meteo",
+        ),
+        " / GeoNames and ",
+        h(
+          "a",
+          {
+            href: "https://www.openstreetmap.org/copyright",
+            target: "_blank",
+            rel: "noreferrer",
+          },
+          "OpenStreetMap",
+        ),
+        ". Forecast and GeoNames data licensed under ",
+        h(
+          "a",
+          {
+            href: "https://creativecommons.org/licenses/by/4.0/",
+            target: "_blank",
+            rel: "noreferrer",
+          },
+          "CC BY 4.0",
+        ),
+        ".",
+      ]),
     ]),
   ]);
 }
