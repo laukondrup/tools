@@ -1,6 +1,6 @@
 /* The sky at the top follows the weather. Below it, color is saved for days that matter. */
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --bg: #f3f4ee;
   --card: #ffffff;
   --selected: #d9e2dc;
@@ -15,6 +15,36 @@
   --cloud-dark: #71868b;
   --notice: #ffb35c;
   --severe: #b3123f;
+  --hot: #d9480f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1a21;
+    --card: #162831;
+    --selected: #29424f;
+    --line: #22363f;
+    --text: #edf2f0;
+    --muted: #9db0b6;
+    --blue: #7cc4ea;
+    --wind: #b3a2e0;
+    --moon: #ffe3a1;
+    --cloud: #8398a5;
+    --cloud-dark: #a9bcc6;
+    --hot: #ff8a5c;
+    --notice: #f5a044;
+    --severe: #c01e4b;
+  }
+}
+
+/* Ink on something light, whatever the theme. */
+.sky.is-clear,
+.sky.is-cloudy,
+.sky.is-rain,
+.search {
+  color-scheme: light;
+  --text: #14242b;
+  --blue: #0b5a86;
 }
 
 * {
@@ -338,8 +368,7 @@ footer a {
 
 /* The search field stays light on every sky. */
 .search {
-  --text: #14242b;
+  --card: #ffffff;
   --muted: #5a6a6c;
-  --blue: #0b6a9e;
   color: var(--text);
 }

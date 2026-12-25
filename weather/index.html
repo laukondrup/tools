@@ -179,9 +179,11 @@
         --cloud: #fff;
         --cloud-dark: #fff1df;
         --sun: #fff07a;
+        --text: #14242b;
         --moon: var(--text);
         --rain: var(--text);
         background: var(--notice);
+        color: var(--text);
       }
 
       .day.is-severe {
@@ -284,7 +286,8 @@
       }
 
       .midnight {
-        stroke: #a9b4c0;
+        stroke: var(--muted);
+        stroke-opacity: 0.6;
       }
 
       .graph-selected {
@@ -338,7 +341,7 @@
       }
 
       .key-temp {
-        --key: #d9480f;
+        --key: var(--hot);
       }
 
       .key-rain {
@@ -704,7 +707,7 @@
                 y2: GRAPH_HEIGHT,
               },
               [
-                h('stop', { offset: zero, 'stop-color': '#d9480f' }),
+                h('stop', { offset: zero, 'stop-color': 'var(--hot)' }),
                 h('stop', { offset: zero, 'stop-color': 'var(--blue)' }),
               ],
             ),
