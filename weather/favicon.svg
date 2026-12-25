@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Weather Forecast icon">
-  <rect width="64" height="64" rx="12" fill="#e2ece4" />
-  <rect x="4" y="4" width="56" height="56" rx="10" fill="#11231d" />
-  <circle cx="22" cy="24" r="7" fill="#ff9d4d" />
-  <path d="M22 18v-4M22 34v-4M16 24h-4M32 24h-4M17.8 19.8l-2.8-2.8M29 31l-2.8-2.8M17.8 28.2 15 31M29 17l-2.8 2.8" stroke="#ff9d4d" stroke-width="2" stroke-linecap="round"/>
-  <path d="M24 43c0-4 3-7 7-7 3 0 5.5 1.8 6.6 4.3A5.5 5.5 0 1 1 41 51H24a4 4 0 0 1 0-8z" fill="#e2ece4" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#15303f"/><g transform="translate(-3.5 -3)"><circle cx="26" cy="25" r="10" fill="#ffc21a"/><path d="M13 35a9 9 0 0 1-.5-18A12.5 12.5 0 0 1 36.5 19.5A8 8 0 0 1 36 35z" transform="translate(16 15) scale(.92)" fill="#fff"/><rect x="17" y="51" width="30" height="4.500" rx="2.250" fill="#ffb35c"/></g></svg>
