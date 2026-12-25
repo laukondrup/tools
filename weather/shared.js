@@ -462,6 +462,9 @@ const radarCache = new Map();
 
 /** Rain every five minutes for the next two hours, or null outside the Nordics. */
 async function loadRadar({ lat, lng }) {
+  // Roughly the area the radars cover. Asking elsewhere only gives errors.
+  if (lat < 53 || lat > 74 || lng < 0 || lng > 42) return null;
+
   const key = getCacheKey(lat, lng);
   const cached = radarCache.get(key);
   if (cached?.expiresAt > Date.now()) return cached.points;
@@ -469,11 +472,10 @@ async function loadRadar({ lat, lng }) {
   const response = await fetch(
     `https://api.met.no/weatherapi/nowcast/2.0/complete?lat=${lat}&lon=${lng}`,
   );
-  // 422 means the place is outside the area the radars cover.
-  if (!response.ok && response.status !== 422) {
+  if (!response.ok) {
     throw new Error(`Radar request failed: ${response.status}`);
   }
-  const properties = response.ok ? (await response.json()).properties : null;
+  const { properties } = await response.json();
   const points =
     properties?.meta?.radar_coverage === "ok"
       ? properties.timeseries.map((point) => ({
