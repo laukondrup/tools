@@ -198,6 +198,12 @@ export function findAlerts(days, steps, timeZone) {
   });
 }
 
+export function shortName(day) {
+  const weekday = day.weekday.slice(0, 3);
+  if (day.away < 2) return day.name;
+  return day.away < 7 ? weekday : `${weekday} ${day.dayOfMonth}`;
+}
+
 export function levelClass(level) {
   return ["calm", "notice", "severe"][level];
 }

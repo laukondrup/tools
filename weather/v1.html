@@ -59,7 +59,7 @@
     <script type="module">
       import { h, render } from 'https://esm.sh/preact@10.26.6';
       import { WeatherPage, formatDay } from './shared.js';
-      import { AlertList, VersionNav, findAlerts, levelClass } from './alerts.js';
+      import { AlertList, VersionNav, findAlerts, levelClass, shortName } from './alerts.js';
 
       function Answer({ days }) {
         const watch = days.filter((day) => day.level);
@@ -78,12 +78,6 @@
             ' ',
           ]),
         ]);
-      }
-
-      function shortName(day) {
-        const weekday = day.weekday.slice(0, 3);
-        if (day.away < 2) return day.name;
-        return day.away < 7 ? weekday : `${weekday} ${day.dayOfMonth}`;
       }
 
       // Runs of calm days become one line, so the days in between stay in order.

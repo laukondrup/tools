@@ -3,7 +3,8 @@
   --severe: #b21002;
 }
 
-.page {
+/* Keeps the end of the page clear of the version links. */
+.page:has(+ .versions) {
   padding-bottom: 5rem;
 }
 
