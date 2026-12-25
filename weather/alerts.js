@@ -118,6 +118,29 @@ export const HAZARDS = [
   },
 ];
 
+// Hours of the day, and how many of them a notice has to last.
+const WAKING = { from: 7, to: 22 };
+const SHORTEST_NOTICE = 2;
+
+/** Cuts a step down to its waking hours, with that share of its rain or snow. */
+function keepWakingPart(step) {
+  const from = Math.max(step.local.hour, WAKING.from);
+  const to = Math.min(step.local.hour + hoursOf(step), WAKING.to);
+  if (to <= from) return null;
+  const startsAt = from - step.local.hour;
+  return {
+    ...step,
+    start: new Date(step.start.getTime() + startsAt * HOUR_MS),
+    end: new Date(step.start.getTime() + (to - step.local.hour) * HOUR_MS),
+    precipitation: (step.precipitation * (to - from)) / hoursOf(step),
+  };
+}
+
+function rateSteps(hazard, hits, steps) {
+  if (hazard.rateDay) return hazard.rateDay(hits);
+  return Math.max(...hits.map((step) => hazard.rate(step, steps)));
+}
+
 const CHANGE = { kind: "change", name: "Big change", icon: ICONS.thermometer };
 
 function findTempChange(day, previous) {
@@ -135,12 +158,16 @@ function findTempChange(day, previous) {
   };
 }
 
-function formatRange(steps, day) {
+function formatRange(steps, day, timeZone) {
   const last = steps[steps.length - 1];
-  if (steps.length === day.steps.length && steps.length > 1) return "all day";
-  // From midnight to midnight, but with breaks.
-  if (last.end - steps[0].start > 20 * HOUR_MS) return "on and off";
-  return `${steps[0].local.label}–${last.localEnd.label}`;
+  const hours = steps.reduce((sum, step) => sum + hoursOf(step), 0);
+  const span = (last.end - steps[0].start) / HOUR_MS;
+  const allDay = WAKING.to - WAKING.from;
+  if (span >= allDay && hours >= allDay) return "all day";
+  // Long, but with breaks.
+  if (hours < span / 2) return "on and off";
+  const label = (date) => toLocal(date, timeZone).label;
+  return `${label(steps[0].start)}–${label(last.end)}`;
 }
 
 /** Adds `alerts`, the worst `level` and how many days `away` it is to each day. */
@@ -149,14 +176,17 @@ export function findAlerts(days, steps, timeZone) {
   return days.map((day, index) => {
     const alerts = [];
     for (const hazard of HAZARDS) {
-      const hits = day.steps
-        .map((step) => ({ step, level: hazard.rate(step, steps) }))
-        .filter((hit) => hit.level);
+      const hits = day.steps.filter((step) => hazard.rate(step, steps));
       if (!hits.length) continue;
-      const hitSteps = hits.map((hit) => hit.step);
-      const level = hazard.rateDay
-        ? hazard.rateDay(hitSteps)
-        : Math.max(...hits.map((hit) => hit.level));
+      // Severe weather counts at any hour. The rest has to last while people are up.
+      let hitSteps = hits;
+      let level = rateSteps(hazard, hits, steps);
+      if (level < SEVERE) {
+        hitSteps = hits.map(keepWakingPart).filter(Boolean);
+        const hours = hitSteps.reduce((sum, step) => sum + hoursOf(step), 0);
+        level =
+          hours >= SHORTEST_NOTICE ? rateSteps(hazard, hitSteps, steps) : 0;
+      }
       if (!level) continue;
       alerts.push({
         kind: hazard.kind,
@@ -164,7 +194,7 @@ export function findAlerts(days, steps, timeZone) {
         icon: hazard.icon,
         level,
         value: hazard.describe(hitSteps),
-        time: formatRange(hitSteps, day),
+        time: formatRange(hitSteps, day, timeZone),
         steps: hitSteps,
       });
     }
