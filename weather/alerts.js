@@ -243,7 +243,7 @@ export function DayDetails({ day, timeZone }) {
 /** Links the versions, so they are easy to compare for the same place. */
 export function VersionNav({ current }) {
   const versions = [
-    ["./", "Yr"],
+    ["./", "Main"],
     ["./v1.html", "Headline"],
     ["./v2.html", "Calendar"],
     ["./v3.html", "Grid"],

@@ -1,99 +1,12 @@
 // What every version of the weather page shares: places, forecasts and common parts.
 import { h } from "https://esm.sh/preact@10.26.6";
+import { drawSymbol } from "./symbols.js";
 import {
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "https://esm.sh/preact@10.26.6/hooks";
-
-const YR_ICON_BASE = "./icons/";
-
-const symbolToIconId = {
-  clearsky_day: "01d",
-  clearsky_night: "01n",
-  clearsky_polartwilight: "01m",
-  fair_day: "02d",
-  fair_night: "02n",
-  fair_polartwilight: "02m",
-  partlycloudy_day: "03d",
-  partlycloudy_night: "03n",
-  partlycloudy_polartwilight: "03m",
-  cloudy: "04",
-  rainshowers_day: "05d",
-  rainshowers_night: "05n",
-  rainshowers_polartwilight: "05m",
-  rainshowersandthunder_day: "06d",
-  rainshowersandthunder_night: "06n",
-  rainshowersandthunder_polartwilight: "06m",
-  sleetshowers_day: "07d",
-  sleetshowers_night: "07n",
-  sleetshowers_polartwilight: "07m",
-  snowshowers_day: "08d",
-  snowshowers_night: "08n",
-  snowshowers_polartwilight: "08m",
-  rain: "09",
-  heavyrain: "10",
-  heavyrainandthunder: "11",
-  sleet: "12",
-  snow: "13",
-  snowandthunder: "14",
-  fog: "15",
-  sleetshowersandthunder_day: "20d",
-  sleetshowersandthunder_night: "20n",
-  sleetshowersandthunder_polartwilight: "20m",
-  snowshowersandthunder_day: "21d",
-  snowshowersandthunder_night: "21n",
-  snowshowersandthunder_polartwilight: "21m",
-  rainandthunder: "22",
-  sleetandthunder: "23",
-  lightrainshowersandthunder_day: "24d",
-  lightrainshowersandthunder_night: "24n",
-  lightrainshowersandthunder_polartwilight: "24m",
-  heavyrainshowersandthunder_day: "25d",
-  heavyrainshowersandthunder_night: "25n",
-  heavyrainshowersandthunder_polartwilight: "25m",
-  lightssleetshowersandthunder_day: "26d",
-  lightssleetshowersandthunder_night: "26n",
-  lightssleetshowersandthunder_polartwilight: "26m",
-  heavysleetshowersandthunder_day: "27d",
-  heavysleetshowersandthunder_night: "27n",
-  heavysleetshowersandthunder_polartwilight: "27m",
-  lightssnowshowersandthunder_day: "28d",
-  lightssnowshowersandthunder_night: "28n",
-  lightssnowshowersandthunder_polartwilight: "28m",
-  heavysnowshowersandthunder_day: "29d",
-  heavysnowshowersandthunder_night: "29n",
-  heavysnowshowersandthunder_polartwilight: "29m",
-  lightrainandthunder: "30",
-  lightsleetandthunder: "31",
-  heavysleetandthunder: "32",
-  lightsnowandthunder: "33",
-  heavysnowandthunder: "34",
-  lightrainshowers_day: "40d",
-  lightrainshowers_night: "40n",
-  lightrainshowers_polartwilight: "40m",
-  heavyrainshowers_day: "41d",
-  heavyrainshowers_night: "41n",
-  heavyrainshowers_polartwilight: "41m",
-  lightsleetshowers_day: "42d",
-  lightsleetshowers_night: "42n",
-  lightsleetshowers_polartwilight: "42m",
-  heavysleetshowers_day: "43d",
-  heavysleetshowers_night: "43n",
-  heavysleetshowers_polartwilight: "43m",
-  lightsnowshowers_day: "44d",
-  lightsnowshowers_night: "44n",
-  lightsnowshowers_polartwilight: "44m",
-  heavysnowshowers_day: "45d",
-  heavysnowshowers_night: "45n",
-  heavysnowshowers_polartwilight: "45m",
-  lightrain: "46",
-  lightsleet: "47",
-  heavysleet: "48",
-  lightsnow: "49",
-  heavysnow: "50",
-};
 
 const symbolLabels = {
   clearsky: "Clear",
@@ -151,29 +64,22 @@ export function getSymbolLabel(symbolCode) {
   return symbolLabels[baseCode] || baseCode || "Unknown";
 }
 
-export function getSymbolIconUrl(symbolCode) {
-  const code = String(symbolCode || "");
-  const iconId = symbolToIconId[code];
-  if (!iconId) {
-    const baseCode = code.replace(/_day|_night|_polartwilight/g, "") + "_day";
-    const fallbackId = symbolToIconId[baseCode];
-    if (fallbackId) return `${YR_ICON_BASE}${fallbackId}.svg`;
-    return null;
-  }
-  return `${YR_ICON_BASE}${iconId}.svg`;
-}
-
-export function WeatherIcon({ symbolCode, size = 32 }) {
-  const url = getSymbolIconUrl(symbolCode);
+export function WeatherIcon({ symbolCode, size = 32, x, y }) {
   const label = getSymbolLabel(symbolCode);
-  if (!url) return h("span", null, label);
-  return h("img", {
-    src: url,
-    alt: label,
-    title: label,
-    width: size,
-    height: size,
-  });
+  return h(
+    "svg",
+    {
+      class: "symbol",
+      x,
+      y,
+      width: size,
+      height: size,
+      viewBox: "0 0 48 48",
+      role: "img",
+      "aria-label": label,
+    },
+    [h("title", null, label), drawSymbol(symbolCode)],
+  );
 }
 
 export const PERIODS = ["Night", "Morning", "Afternoon", "Evening"];
@@ -421,7 +327,7 @@ function summarizeForecast(forecast, timeZone) {
 }
 
 // The wind chill formula, which only holds in cool, moving air.
-function feelsLike(temp, wind) {
+export function feelsLike(temp, wind) {
   if (temp > 10 || wind < 1.34) return temp;
   const speed = (wind * 3.6) ** 0.16;
   return 13.12 + 0.6215 * temp - 11.37 * speed + 0.3965 * temp * speed;
@@ -490,38 +396,6 @@ export function Wind({ wind, gust, from, unit = " m/s" }) {
     from == null
       ? null
       : h(Icon, { path: ICONS.arrow, size: 16, rotate: from + 180 }),
-  ]);
-}
-
-export function CurrentConditions({ step }) {
-  return h("section", { class: "card now" }, [
-    h("h2", null, [
-      h(Icon, { path: ICONS.clock, size: 18 }),
-      "Current conditions",
-    ]),
-    h("div", { class: "now-body" }, [
-      h("div", null, [
-        h(WeatherIcon, { symbolCode: step.symbol, size: 72 }),
-        h("span", { class: "now-temp" }, h(Temp, { value: step.temp })),
-      ]),
-      h("div", { class: "now-facts" }, [
-        h("div", null, [
-          h(Icon, { path: ICONS.thermometer }),
-          h("span", null, [
-            "Feels like ",
-            h(Temp, { value: feelsLike(step.temp, step.wind) }),
-          ]),
-        ]),
-        h("div", null, [
-          h(Icon, { path: ICONS.umbrella }),
-          h(Precipitation, { value: step.precipitation }),
-        ]),
-        h("div", null, [
-          h(Icon, { path: ICONS.wind }),
-          h(Wind, { wind: step.wind, gust: step.gust, from: step.windFrom }),
-        ]),
-      ]),
-    ]),
   ]);
 }
 
@@ -689,7 +563,7 @@ async function findPlace(query) {
   return place;
 }
 
-function PlaceSearch({ isLoading, onSelect, onSearch }) {
+function PlaceSearch({ isLoading, isOpen: isShown, onSelect, onSearch }) {
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState([]);
   const [active, setActive] = useState(-1);
@@ -745,61 +619,72 @@ function PlaceSearch({ isLoading, onSelect, onSearch }) {
     setActive(((active + 1 + change + stops) % stops) - 1);
   }
 
-  return h("form", { class: "search", role: "search", onSubmit: submit }, [
-    h("input", {
-      ref: input,
-      type: "text",
-      value: query,
-      onInput: (event) => {
-        setQuery(event.currentTarget.value);
-        setIsOpen(true);
-      },
-      onFocus: () => setIsOpen(true),
-      onBlur: () => setIsOpen(false),
-      onKeyDown: handleKey,
-      placeholder: "Search for a place",
-      "aria-label": "Search for a place",
-      role: "combobox",
-      "aria-autocomplete": "list",
-      "aria-expanded": String(options.length > 0),
-      "aria-controls": "places",
-      "aria-activedescendant": options[active] ? `place-${active}` : undefined,
-      autocomplete: "off",
-      autocorrect: "off",
-      spellcheck: false,
-      enterkeyhint: "search",
-    }),
-    h(
-      "button",
-      { type: "submit", "aria-label": "Search", disabled: isLoading },
-      h(Icon, { path: ICONS.search, size: 24 }),
-    ),
-    h(
-      "ul",
-      {
-        id: "places",
-        class: "places",
-        role: "listbox",
-        "aria-label": "Places",
-        hidden: !options.length,
-        // Keeps focus in the field, which would close the list before the click.
-        onMouseDown: (event) => event.preventDefault(),
-      },
-      options.map((place, index) =>
-        h(
-          "li",
-          {
-            key: `${place.lat},${place.lng}`,
-            id: `place-${index}`,
-            role: "option",
-            "aria-selected": String(index === active),
-            onClick: () => finish(onSelect, place),
-          },
-          [h("strong", null, place.name), h("span", null, place.region)],
+  return h(
+    "form",
+    {
+      class: isShown ? "search" : "search is-closed",
+      role: "search",
+      onSubmit: submit,
+    },
+    [
+      h("input", {
+        tabindex: isShown ? 0 : -1,
+        ref: input,
+        type: "text",
+        value: query,
+        onInput: (event) => {
+          setQuery(event.currentTarget.value);
+          setIsOpen(true);
+        },
+        onFocus: () => setIsOpen(true),
+        onBlur: () => setIsOpen(false),
+        onKeyDown: handleKey,
+        placeholder: "Search for a place",
+        "aria-label": "Search for a place",
+        role: "combobox",
+        "aria-autocomplete": "list",
+        "aria-expanded": String(options.length > 0),
+        "aria-controls": "places",
+        "aria-activedescendant": options[active]
+          ? `place-${active}`
+          : undefined,
+        autocomplete: "off",
+        autocorrect: "off",
+        spellcheck: false,
+        enterkeyhint: "search",
+      }),
+      h(
+        "button",
+        { type: "submit", "aria-label": "Search", disabled: isLoading },
+        h(Icon, { path: ICONS.search, size: 24 }),
+      ),
+      h(
+        "ul",
+        {
+          id: "places",
+          class: "places",
+          role: "listbox",
+          "aria-label": "Places",
+          hidden: !options.length,
+          // Keeps focus in the field, which would close the list before the click.
+          onMouseDown: (event) => event.preventDefault(),
+        },
+        options.map((place, index) =>
+          h(
+            "li",
+            {
+              key: `${place.lat},${place.lng}`,
+              id: `place-${index}`,
+              role: "option",
+              "aria-selected": String(index === active),
+              onClick: () => finish(onSelect, place),
+            },
+            [h("strong", null, place.name), h("span", null, place.region)],
+          ),
         ),
       ),
-    ),
-  ]);
+    ],
+  );
 }
 
 function useWeather() {
@@ -918,17 +803,77 @@ export function WeatherPage({ children }) {
   const { status, place, now, isLoading, favorites, isFavorite } = weather;
   const { toggleFavorite, selectPlace, searchPlace, locate } = weather;
 
+  const [isSearching, setIsSearching] = useState(false);
+  const isOpen = isSearching || !place;
+  const locateButton = h(
+    "button",
+    {
+      type: "button",
+      "aria-label": "Use my location",
+      onClick: locate,
+      disabled: isLoading,
+    },
+    h(Icon, { path: ICONS.locate, size: 22 }),
+  );
+
   return h("main", { class: "page" }, [
     h("div", { class: "toolbar" }, [
+      isOpen
+        ? null
+        : h("h1", null, [
+            place.name,
+            place.region ? h("small", null, ` ${place.region}`) : null,
+          ]),
+      // Always here, so a tap can focus it at once. Phones only open the
+      // keyboard for a focus that happens during the tap.
       h(PlaceSearch, {
+        key: "search",
         isLoading,
-        onSelect: selectPlace,
-        onSearch: searchPlace,
+        isOpen,
+        onSelect: (found) => {
+          setIsSearching(false);
+          void selectPlace(found);
+        },
+        onSearch: (query) => {
+          setIsSearching(false);
+          void searchPlace(query);
+        },
       }),
-      h("button", { type: "button", onClick: locate, disabled: isLoading }, [
-        h(Icon, { path: ICONS.locate, size: 24 }),
-        h("span", null, "Use my location"),
-      ]),
+      isOpen
+        ? null
+        : h(
+            "button",
+            {
+              type: "button",
+              class: "star",
+              "aria-label": "Favorite",
+              "aria-pressed": String(isFavorite),
+              onClick: toggleFavorite,
+            },
+            h(Icon, { path: ICONS.star, size: 22 }),
+          ),
+      isOpen && place ? null : locateButton,
+      isOpen
+        ? null
+        : h(
+            "button",
+            {
+              type: "button",
+              "aria-label": "Search for a place",
+              onClick: () => {
+                document.querySelector(".search input").focus();
+                setIsSearching(true);
+              },
+            },
+            h(Icon, { path: ICONS.search, size: 22 }),
+          ),
+      isOpen && place
+        ? h(
+            "button",
+            { type: "button", onClick: () => setIsSearching(false) },
+            "Cancel",
+          )
+        : null,
     ]),
     favorites.length
       ? h(
@@ -950,23 +895,6 @@ export function WeatherPage({ children }) {
           ),
         )
       : null,
-    h("div", { class: "title" }, [
-      h("h1", null, now ? place.name : "Weather forecast"),
-      now
-        ? h(
-            "button",
-            {
-              type: "button",
-              class: "star",
-              "aria-label": "Favorite",
-              "aria-pressed": String(isFavorite),
-              onClick: toggleFavorite,
-            },
-            h(Icon, { path: ICONS.star, size: 24 }),
-          )
-        : null,
-    ]),
-    now && place.region ? h("p", { class: "region" }, place.region) : null,
     h(
       "div",
       { role: "status" },
