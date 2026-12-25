@@ -154,8 +154,52 @@
         font-size: 0.85rem;
       }
 
+      .favorites {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      .favorites button {
+        flex: none;
+        height: 2.25rem;
+        background: var(--card);
+        font-weight: 400;
+      }
+
+      .favorites button:hover {
+        background: var(--sky);
+      }
+
+      .favorites button[aria-current] {
+        background: var(--selected);
+      }
+
+      /* Loading is short, so dimming the whole row would only flicker. */
+      .favorites button:disabled {
+        opacity: 1;
+      }
+
+      .title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-top: 1rem;
+      }
+
+      .star {
+        margin-block: -0.35rem;
+      }
+
+      .star[aria-pressed='true'] path {
+        fill: currentColor;
+      }
+
       h1 {
-        margin: 1.25rem 0 0;
+        margin: 0;
         font-size: 2rem;
         line-height: 1.15;
         overflow-wrap: anywhere;
@@ -805,6 +849,7 @@
       };
       const WEATHER_CACHE_PREFIX = 'yr-weather-cache-v1:';
       const WEATHER_PLACE_KEY = 'yr-weather-place-v2';
+      const FAVORITES_KEY = 'yr-weather-favorites-v1';
       const OLD_STATE_KEY = 'yr-weather-state-v1';
       const WEATHER_VIEW_KEY = 'yr-weather-view-v1';
 
@@ -960,6 +1005,11 @@
         return toPlace({ ...old?.coords, name, region: region.join(', ') });
       }
 
+      function readFavorites() {
+        const saved = readJson(FAVORITES_KEY);
+        return Array.isArray(saved) ? saved.map(toPlace).filter(Boolean) : [];
+      }
+
       function readUrl() {
         const params = new URLSearchParams(window.location.search);
         const number = (name) => (params.get(name)?.trim() ? Number(params.get(name)) : NaN);
@@ -1112,6 +1162,7 @@
         wind: 'M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.500 2.500 0 1 1-2.500 2.500',
         arrow: 'M12 21V3M7 9l5-6l5 6',
         chevron: 'M5 9l7 7l7-7',
+        star: 'M12 2.500l2.900 6.100l6.700 .900l-4.900 4.600l1.200 6.700l-5.900-3.200l-5.900 3.200l1.200-6.700l-4.900-4.600l6.700-.900z',
       };
 
       function Temp({ value }) {
@@ -1750,6 +1801,8 @@
         const [place, setPlace] = useState(null);
         const [isLoading, setIsLoading] = useState(false);
         const [view, setView] = useState(readView);
+        const [favorites, setFavorites] = useState(readFavorites);
+        const isFavorite = favorites.some((favorite) => isSamePlace(favorite, place));
 
         const timeZone = place?.tz || HOME_TIME_ZONE;
         const { now, steps, days } = useMemo(
@@ -1780,6 +1833,14 @@
           writeJson(WEATHER_PLACE_KEY, nextPlace);
         }
 
+        function toggleFavorite() {
+          // Read again: another tab may have changed the list.
+          const others = readFavorites().filter((favorite) => !isSamePlace(favorite, place));
+          const next = isFavorite ? others : [...others, place];
+          setFavorites(next);
+          writeJson(FAVORITES_KEY, next);
+        }
+
         const selectPlace = (nextPlace) =>
           run('Loading forecast...', () => showForecast(nextPlace));
 
@@ -1804,7 +1865,42 @@
               h('span', null, 'Use my location'),
             ]),
           ]),
-          h('h1', null, now ? place.name : 'Weather forecast'),
+          favorites.length
+            ? h(
+                'nav',
+                { class: 'favorites', 'aria-label': 'Favorites' },
+                favorites.map((favorite) =>
+                  h(
+                    'button',
+                    {
+                      key: `${favorite.lat},${favorite.lng}`,
+                      type: 'button',
+                      title: favorite.region || null,
+                      'aria-current': isSamePlace(favorite, place) ? 'true' : null,
+                      disabled: isLoading,
+                      onClick: () => selectPlace(favorite),
+                    },
+                    favorite.name,
+                  ),
+                ),
+              )
+            : null,
+          h('div', { class: 'title' }, [
+            h('h1', null, now ? place.name : 'Weather forecast'),
+            now
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'star',
+                    'aria-label': 'Favorite',
+                    'aria-pressed': String(isFavorite),
+                    onClick: toggleFavorite,
+                  },
+                  h(Icon, { path: ICONS.star, size: 24 }),
+                )
+              : null,
+          ]),
           now && place.region ? h('p', { class: 'region' }, place.region) : null,
           h(
             'div',
