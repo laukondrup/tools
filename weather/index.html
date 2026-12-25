@@ -524,6 +524,10 @@
         border-top-width: 1.5px;
       }
 
+      .note {
+        margin: 1rem 0 0;
+      }
+
       footer {
         margin-top: 1.5rem;
         color: var(--muted);
@@ -836,23 +840,52 @@
 
       const PERIODS = ['Night', 'Morning', 'Afternoon', 'Evening'];
 
-      // Days and hours follow the browser's time zone; the API has no local time.
-      function getDateKey(date) {
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${date.getFullYear()}-${month}-${day}`;
+      const HOME_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const clocks = new Map();
+
+      function isTimeZone(timeZone) {
+        try {
+          return Boolean(timeZone && new Intl.DateTimeFormat('en-GB', { timeZone }));
+        } catch {
+          return false;
+        }
       }
 
-      function formatDay(dateKey) {
+      // The day and time on a clock at the place, which may not be the viewer's.
+      function toLocal(date, timeZone) {
+        if (!clocks.has(timeZone)) {
+          clocks.set(
+            timeZone,
+            new Intl.DateTimeFormat('en-GB', {
+              timeZone,
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              hourCycle: 'h23',
+            }),
+          );
+        }
+        const parts = Object.fromEntries(
+          clocks
+            .get(timeZone)
+            .formatToParts(date)
+            .map(({ type, value }) => [type, value]),
+        );
+        return {
+          day: `${parts.year}-${parts.month}-${parts.day}`,
+          hour: Number(parts.hour),
+          label: parts.minute === '00' ? parts.hour : `${parts.hour}:${parts.minute}`,
+        };
+      }
+
+      function formatDay(dateKey, timeZone) {
         const date = new Date(`${dateKey}T00:00:00`);
-        const isToday = dateKey === getDateKey(new Date());
+        const isToday = dateKey === toLocal(new Date(), timeZone).day;
         const weekday = isToday ? 'Today' : date.toLocaleDateString('en-GB', { weekday: 'long' });
         const month = date.toLocaleDateString('en-GB', { month: 'short' });
         return `${weekday} ${date.getDate()} ${month}`;
-      }
-
-      function formatHour(date) {
-        return String(date.getHours()).padStart(2, '0');
       }
 
       function roundCoord(value) {
@@ -895,6 +928,8 @@
           lng: roundCoord(lng),
           name: text(value.name) || formatCoords(lat, lng),
           region: text(value.region),
+          // Empty when the search didn't say.
+          tz: isTimeZone(value.tz) ? value.tz : '',
         };
       }
 
@@ -933,6 +968,7 @@
           lng: number('lng'),
           name: params.get('name'),
           region: params.get('region'),
+          tz: params.get('tz'),
         });
         const saved = readSavedPlace();
         return {
@@ -944,7 +980,7 @@
       function writePlaceToUrl(place) {
         const params = new URLSearchParams(window.location.search);
         params.delete('q');
-        for (const key of ['lat', 'lng', 'name', 'region']) {
+        for (const key of ['lat', 'lng', 'name', 'region', 'tz']) {
           if (place[key] === '') params.delete(key);
           else params.set(key, String(place[key]));
         }
@@ -959,7 +995,7 @@
         return readJson(WEATHER_VIEW_KEY) === 'graph' ? 'graph' : 'table';
       }
 
-      function toStep(entry) {
+      function toStep(entry, timeZone) {
         const now = entry?.data?.instant?.details || {};
         if (typeof now.air_temperature !== 'number' || typeof now.wind_speed !== 'number') {
           return null;
@@ -978,6 +1014,8 @@
         return {
           start,
           end,
+          local: toLocal(start, timeZone),
+          localEnd: toLocal(end, timeZone),
           isHour: Boolean(hour),
           temp: now.air_temperature,
           temps: temps.filter((temp) => typeof temp === 'number'),
@@ -990,16 +1028,16 @@
         };
       }
 
-      function summarizeForecast(forecast) {
+      function summarizeForecast(forecast, timeZone) {
         const steps = (forecast?.properties?.timeseries || [])
-          .map(toStep)
+          .map((entry) => toStep(entry, timeZone))
           .filter((step) => step?.symbol);
         const thisHour = Date.now() - 60 * 60 * 1000;
         const upcoming = steps.filter((step) => step.start.getTime() > thisHour);
         const byDate = new Map();
 
         for (const step of upcoming) {
-          const date = getDateKey(step.start);
+          const date = step.local.day;
           if (!byDate.has(date)) byDate.set(date, []);
           byDate.get(date).push(step);
         }
@@ -1009,7 +1047,7 @@
           const gusts = daySteps.map((step) => step.gust).filter((gust) => gust != null);
           const symbols = [null, null, null, null];
           for (const step of daySteps) {
-            symbols[Math.floor(step.start.getHours() / 6)] ??= step.periodSymbol;
+            symbols[Math.floor(step.local.hour / 6)] ??= step.periodSymbol;
           }
           return {
             date,
@@ -1033,9 +1071,13 @@
         return 13.12 + 0.6215 * temp - 11.37 * speed + 0.3965 * temp * speed;
       }
 
+      function formatTime(step) {
+        return step.isHour ? step.local.label : `${step.local.label}–${step.localEnd.label}`;
+      }
+
       function describeChange(day, previous) {
         // What is left of today can miss its warmest hours.
-        if (!previous || previous.steps[0].start.getHours() >= 12) return null;
+        if (!previous || previous.steps[0].local.hour >= 12) return null;
         const diff = Math.round(day.high) - Math.round(previous.high);
         if (diff === 0) return 'As warm as the day before';
         return `${Math.abs(diff)}° ${diff > 0 ? 'warmer' : 'colder'} than the day before`;
@@ -1142,9 +1184,7 @@
                   h(
                     'th',
                     { scope: 'row' },
-                    step.isHour
-                      ? formatHour(step.start)
-                      : `${formatHour(step.start)}–${formatHour(step.end)}`,
+                    formatTime(step),
                   ),
                   h('td', null, h(WeatherIcon, { symbolCode: step.symbol, size: 36 })),
                   h('td', null, h(Temp, { value: step.temp })),
@@ -1165,10 +1205,10 @@
         ]);
       }
 
-      function Day({ day, previous }) {
+      function Day({ day, previous, timeZone }) {
         return h('details', { class: 'card day' }, [
           h('summary', null, [
-            h('span', { class: 'day-date' }, formatDay(day.date)),
+            h('span', { class: 'day-date' }, formatDay(day.date, timeZone)),
             day.symbols.map((symbolCode, index) =>
               symbolCode
                 ? h(
@@ -1235,7 +1275,12 @@
               timeout: 10000,
             }),
           );
-          return toPlace({ lat: coords.latitude, lng: coords.longitude, name: 'My location' });
+          return toPlace({
+            lat: coords.latitude,
+            lng: coords.longitude,
+            name: 'My location',
+            tz: HOME_TIME_ZONE,
+          });
         } catch (error) {
           throw new Error(
             error.code === 1
@@ -1258,6 +1303,7 @@
               lat: result.latitude,
               lng: result.longitude,
               name: result.name,
+              tz: result.timezone,
               region: [...new Set([result.admin1, result.country])]
                 .filter((part) => part && part !== result.name)
                 .join(', '),
@@ -1441,7 +1487,7 @@
           .join('');
       }
 
-      function layoutGraph(steps) {
+      function layoutGraph(steps, timeZone) {
         const start = steps[0].start.getTime();
         const end = steps[steps.length - 1].end.getTime();
         const x = (time) => ((time - start) / HOUR_MS) * HOUR_WIDTH;
@@ -1453,7 +1499,7 @@
 
         const hours = [];
         for (let time = start; time <= end; time += HOUR_MS) {
-          hours.push({ x: x(time), date: new Date(time), hour: new Date(time).getHours() });
+          hours.push({ x: x(time), ...toLocal(new Date(time), timeZone) });
         }
 
         return {
@@ -1502,7 +1548,7 @@
         );
       }
 
-      function GraphPlot({ steps, layout, selected, onSelect }) {
+      function GraphPlot({ steps, timeZone, layout, selected, onSelect }) {
         const { width, x, rate, hours, temp, precip, wind } = layout;
         const zero = Math.min(Math.max(temp.y(0) / GRAPH_HEIGHT, 0), 1);
         const last = steps[steps.length - 1];
@@ -1515,7 +1561,7 @@
         };
         // One symbol and one wind arrow for every three hours, or for each longer step.
         const marked = steps
-          .filter((step) => !step.isHour || step.start.getHours() % 3 === 0)
+          .filter((step) => !step.isHour || step.local.hour % 3 === 0)
           .map((step) => ({ step, x: x(step.start) + (step.isHour ? 1.5 : 3) * HOUR_WIDTH }))
           .filter((mark) => mark.x < width - 12);
 
@@ -1563,7 +1609,7 @@
                 h('line', { class: 'grid', x1: 0, x2: width, y1: scale.y(tick), y2: scale.y(tick) }),
               ),
             ),
-            hours.map(({ x: left, date, hour }, index) => {
+            hours.map(({ x: left, day, hour, label }, index) => {
               const isMidnight = hour === 0;
               const hasDay = isMidnight || (index === 0 && hour < 18);
               return [
@@ -1579,12 +1625,10 @@
                     )
                   : null,
                 hour % 3 === 0 && left < width - 8
-                  ? h('text', { x: left, y: 38, 'text-anchor': index ? 'middle' : 'start' }, [
-                      formatHour(date),
-                    ])
+                  ? h('text', { x: left, y: 38, 'text-anchor': index ? 'middle' : 'start' }, label)
                   : null,
                 hasDay && left < width - 100
-                  ? h('text', { class: 'graph-day', x: left, y: 16 }, formatDay(getDateKey(date)))
+                  ? h('text', { class: 'graph-day', x: left, y: 16 }, formatDay(day, timeZone))
                   : null,
               ];
             }),
@@ -1628,15 +1672,12 @@
         );
       }
 
-      function Graph({ steps }) {
+      function Graph({ steps, timeZone }) {
         const [selectedIndex, setSelected] = useState(0);
         const scroller = useRef(null);
-        const layout = useMemo(() => layoutGraph(steps), [steps]);
+        const layout = useMemo(() => layoutGraph(steps, timeZone), [steps, timeZone]);
         const selected = Math.min(selectedIndex, steps.length - 1);
         const step = steps[selected];
-        const time = step.isHour
-          ? formatHour(step.start)
-          : `${formatHour(step.start)}–${formatHour(step.end)}`;
 
         function moveSelection(event) {
           const change = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -1654,7 +1695,7 @@
 
         return h('section', { class: 'card graph' }, [
           h('div', { class: 'graph-readout', 'aria-live': 'polite' }, [
-            h('strong', null, `${formatDay(getDateKey(step.start))}, ${time}`),
+            h('strong', null, `${formatDay(step.local.day, timeZone)}, ${formatTime(step)}`),
             h('span', null, getSymbolLabel(step.symbol)),
             h('div', null, [
               h(Temp, { value: step.temp }),
@@ -1674,7 +1715,7 @@
             },
             [
               h(GraphAxis, { layout }),
-              h(GraphPlot, { steps, layout, selected, onSelect: setSelected }),
+              h(GraphPlot, { steps, timeZone, layout, selected, onSelect: setSelected }),
             ],
           ),
           h('ul', { class: 'graph-legend' }, [
@@ -1710,7 +1751,13 @@
         const [isLoading, setIsLoading] = useState(false);
         const [view, setView] = useState(readView);
 
-        const { now, steps, days } = useMemo(() => summarizeForecast(forecast), [forecast]);
+        const timeZone = place?.tz || HOME_TIME_ZONE;
+        const { now, steps, days } = useMemo(
+          () => summarizeForecast(forecast, timeZone),
+          [forecast, timeZone],
+        );
+
+        const homeNow = toLocal(now?.start || new Date(), HOME_TIME_ZONE);
 
         async function run(message, action) {
           setIsLoading(true);
@@ -1775,7 +1822,7 @@
                   },
                 }),
                 view === 'graph'
-                  ? h(Graph, { key: `${place.lat},${place.lng}`, steps })
+                  ? h(Graph, { key: `${place.lat},${place.lng}`, steps, timeZone })
                   : [
                       h('div', { class: 'heads', 'aria-hidden': 'true' }, [
                         h('span', { class: 'period' }, PERIODS[0]),
@@ -1788,10 +1835,21 @@
                         h('span', { class: 'number wide-only' }, 'Wind (gust)'),
                       ]),
                       days.map((day, index) =>
-                        h(Day, { key: `${place.lat},${place.lng} ${day.date}`, day, previous: days[index - 1] }),
+                        h(Day, {
+                          key: `${place.lat},${place.lng} ${day.date}`,
+                          day,
+                          previous: days[index - 1],
+                          timeZone,
+                        }),
                       ),
                     ],
               ]
+            : null,
+          now && now.local.label + now.local.day !== homeNow.label + homeNow.day
+            ? h('p', { class: 'note' }, `Times are local to ${place.name}.`)
+            : null,
+          now && !place.tz
+            ? h('p', { class: 'note' }, 'Times are in your own time zone.')
             : null,
           h('footer', null, [
             'Weather data from ',
