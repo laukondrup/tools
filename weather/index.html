@@ -1857,6 +1857,28 @@
           else if (url.query) void searchPlace(url.query);
         }, []);
 
+        useEffect(() => {
+          if (!place) return undefined;
+          let isCurrent = true;
+          async function refresh() {
+            if (document.hidden) return;
+            try {
+              const latest = await loadForecast(place);
+              // A new object, so the current hour moves on even when the data is the same.
+              if (isCurrent) setForecast({ ...latest });
+            } catch {
+              // Keep the forecast on screen, and try again next time.
+            }
+          }
+          const timer = setInterval(refresh, 5 * 60 * 1000);
+          document.addEventListener('visibilitychange', refresh);
+          return () => {
+            isCurrent = false;
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', refresh);
+          };
+        }, [place]);
+
         return h('main', { class: 'page' }, [
           h('div', { class: 'toolbar' }, [
             h(PlaceSearch, { isLoading, onSelect: selectPlace, onSearch: searchPlace }),
