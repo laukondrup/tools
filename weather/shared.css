@@ -14,6 +14,8 @@
   --sun: #f5a700;
   --cloud: #9db3a7;
   --cloud-dark: #6f8a7d;
+  --notice: #ff9d4d;
+  --severe: #b3123f;
 }
 
 * {
@@ -213,47 +215,6 @@ h1 small {
 .strong-wind {
   color: inherit;
   font-weight: 600;
-}
-
-.hours {
-  padding: 0 1rem 0.75rem;
-}
-
-.hours p {
-  margin: 0 0 0.75rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.hours table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.hours th,
-.hours td {
-  padding: 0.25rem 0;
-  border-bottom: 1px solid var(--line);
-  text-align: right;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-.hours thead th {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.hours tbody tr:last-child > * {
-  border-bottom: 0;
-}
-
-.hours th:first-child {
-  text-align: left;
-}
-
-.hours td:nth-child(2) svg {
-  margin-left: auto;
 }
 
 .wind {

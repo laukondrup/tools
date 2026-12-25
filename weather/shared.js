@@ -1,4 +1,4 @@
-// What every version of the weather page shares: places, forecasts and common parts.
+// Places, forecasts and the parts the weather page is built from.
 import { h } from "https://esm.sh/preact@10.26.6";
 import { drawSymbol } from "./symbols.js";
 import {
@@ -81,8 +81,6 @@ export function WeatherIcon({ symbolCode, size = 32, x, y }) {
     [h("title", null, label), drawSymbol(symbolCode)],
   );
 }
-
-export const PERIODS = ["Night", "Morning", "Afternoon", "Evening"];
 
 const HOME_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const clocks = new Map();
@@ -339,14 +337,6 @@ export function formatTime(step) {
     : `${step.local.label}–${step.localEnd.label}`;
 }
 
-export function describeChange(day, previous) {
-  // What is left of today can miss its warmest hours.
-  if (!previous || previous.steps[0].local.hour >= 12) return null;
-  const diff = Math.round(day.high) - Math.round(previous.high);
-  if (diff === 0) return "As warm as the day before";
-  return `${Math.abs(diff)}° ${diff > 0 ? "warmer" : "colder"} than the day before`;
-}
-
 export function Icon({ path, size = 20, rotate, class: className }) {
   return h(
     "svg",
@@ -396,57 +386,6 @@ export function Wind({ wind, gust, from, unit = " m/s" }) {
     from == null
       ? null
       : h(Icon, { path: ICONS.arrow, size: 16, rotate: from + 180 }),
-  ]);
-}
-
-export function Hours({ day, change }) {
-  return h("div", { class: "hours" }, [
-    change ? h("p", null, change) : null,
-    h("table", null, [
-      h(
-        "thead",
-        null,
-        h(
-          "tr",
-          null,
-          ["Time", "Weather", "Temp.", "Precip. mm", "Wind m/s"].map((label) =>
-            h("th", { scope: "col" }, label),
-          ),
-        ),
-      ),
-      h(
-        "tbody",
-        null,
-        day.steps.map((step) =>
-          h("tr", { key: step.start.getTime() }, [
-            h("th", { scope: "row" }, formatTime(step)),
-            h(
-              "td",
-              null,
-              h(WeatherIcon, { symbolCode: step.symbol, size: 36 }),
-            ),
-            h("td", null, h(Temp, { value: step.temp })),
-            h(
-              "td",
-              { class: "precip" },
-              step.precipitation
-                ? Math.round(step.precipitation * 10) / 10
-                : "",
-            ),
-            h(
-              "td",
-              null,
-              h(Wind, {
-                wind: step.wind,
-                gust: step.gust,
-                from: step.windFrom,
-                unit: "",
-              }),
-            ),
-          ]),
-        ),
-      ),
-    ]),
   ]);
 }
 

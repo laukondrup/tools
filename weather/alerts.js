@@ -1,6 +1,5 @@
 // Decides which days have something to be aware of, and names it.
-import { h } from "https://esm.sh/preact@10.26.6";
-import { Hours, Icon, ICONS, formatDay, toLocal } from "./shared.js";
+import { ICONS, toLocal } from "./shared.js";
 
 export const NOTICE = 1;
 export const SEVERE = 2;
@@ -144,7 +143,7 @@ function formatRange(steps, day) {
   return `${steps[0].local.label}–${last.localEnd.label}`;
 }
 
-/** Adds `alerts`, the worst `level` and names to each day. */
+/** Adds `alerts`, the worst `level` and how many days `away` it is to each day. */
 export function findAlerts(days, steps, timeZone) {
   const today = toLocal(new Date(), timeZone).day;
   return days.map((day, index) => {
@@ -177,83 +176,17 @@ export function findAlerts(days, steps, timeZone) {
     const away = Math.round(
       (date - new Date(`${today}T00:00:00`)) / (24 * HOUR_MS),
     );
-    const weekday = date.toLocaleDateString("en-GB", { weekday: "long" });
     return {
       ...day,
       alerts,
       level: Math.max(0, ...alerts.map((alert) => alert.level)),
       away,
       dayOfMonth: date.getDate(),
-      weekday,
-      // A weekday alone is unclear a week or more ahead.
-      name:
-        away === 0
-          ? "Today"
-          : away === 1
-            ? "Tomorrow"
-            : away < 7
-              ? weekday
-              : formatDay(day.date, timeZone),
+      weekday: date.toLocaleDateString("en-GB", { weekday: "long" }),
     };
   });
 }
 
-export function shortName(day) {
-  const weekday = day.weekday.slice(0, 3);
-  if (day.away < 2) return day.name;
-  return day.away < 7 ? weekday : `${weekday} ${day.dayOfMonth}`;
-}
-
 export function levelClass(level) {
   return ["calm", "notice", "severe"][level];
-}
-
-export function AlertList({ alerts }) {
-  return h(
-    "ul",
-    { class: "alerts" },
-    alerts.map((alert) =>
-      h("li", { key: alert.kind }, [
-        h(
-          "span",
-          { class: `badge ${levelClass(alert.level)}` },
-          h(Icon, { path: alert.icon }),
-        ),
-        h("strong", null, alert.name),
-        h("span", null, alert.value),
-        h("span", { class: "alert-time" }, alert.time),
-      ]),
-    ),
-  );
-}
-
-export function DayDetails({ day, timeZone }) {
-  return h("section", { class: "card details", "aria-live": "polite" }, [
-    h("h2", null, formatDay(day.date, timeZone)),
-    day.alerts.length
-      ? h(AlertList, { alerts: day.alerts })
-      : h("p", { class: "nothing" }, "Nothing to be aware of."),
-    h("details", { key: day.date }, [
-      h("summary", null, "Hour by hour"),
-      h(Hours, { day, change: null }),
-    ]),
-  ]);
-}
-
-/** Links the versions, so they are easy to compare for the same place. */
-export function VersionNav({ current }) {
-  const versions = [
-    ["./", "Main"],
-    ["./v1.html", "Headline"],
-    ["./v2.html", "Calendar"],
-    ["./v3.html", "Grid"],
-    ["./v4.html", "Day bars"],
-  ];
-  return h(
-    "nav",
-    { class: "versions", "aria-label": "Versions of this page" },
-    versions.map(([href, name]) =>
-      h("a", { href, "aria-current": name === current ? "page" : null }, name),
-    ),
-  );
 }
