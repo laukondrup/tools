@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Weather: Headline</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#eef5ff" />
+    <link rel="stylesheet" href="./shared.css" />
+    <link rel="stylesheet" href="./alerts.css" />
+    <style>
+      .answer {
+        margin: 1.5rem 0.5rem 1.25rem;
+        font-size: clamp(1.75rem, 7vw, 2.75rem);
+        line-height: 1.15;
+        text-wrap: balance;
+      }
+
+      .answer mark {
+        display: inline-block;
+        margin: 0.08em 0;
+        padding: 0 0.25em;
+        border-radius: 0.2em;
+        white-space: nowrap;
+      }
+
+      .watch {
+        margin-bottom: 0.5rem;
+        padding: 1rem;
+        border-left: 6px solid var(--notice);
+      }
+
+      .watch.is-severe {
+        border-color: var(--severe);
+      }
+
+      .watch h3 {
+        margin: 0 0 0.75rem;
+        font-size: 1.25rem;
+      }
+
+      .watch h3 small {
+        color: var(--muted);
+        font-size: 0.9rem;
+        font-weight: 400;
+      }
+
+      .calm-days {
+        margin: 0;
+        padding: 0.5rem 1rem 1rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <script type="module">
+      import { h, render } from 'https://esm.sh/preact@10.26.6';
+      import { WeatherPage, formatDay } from './shared.js';
+      import { AlertList, VersionNav, findAlerts, levelClass } from './alerts.js';
+
+      function Answer({ days }) {
+        const watch = days.filter((day) => day.level);
+        if (!watch.length) {
+          return h(
+            'h2',
+            { class: 'answer' },
+            `Nothing to be aware of for the next ${days.length} days.`,
+          );
+        }
+        const isLong = watch.length > 3;
+        return h('h2', { class: 'answer' }, [
+          'Be aware of ',
+          watch.map((day) => [
+            h('mark', { class: levelClass(day.level) }, isLong ? shortName(day) : day.name),
+            ' ',
+          ]),
+        ]);
+      }
+
+      function shortName(day) {
+        const weekday = day.weekday.slice(0, 3);
+        if (day.away < 2) return day.name;
+        return day.away < 7 ? weekday : `${weekday} ${day.dayOfMonth}`;
+      }
+
+      // Runs of calm days become one line, so the days in between stay in order.
+      function groupDays(days) {
+        const groups = [];
+        for (const day of days) {
+          const last = groups[groups.length - 1];
+          if (!day.level && last?.calm) last.calm.push(day);
+          else groups.push(day.level ? { day } : { calm: [day] });
+        }
+        return groups;
+      }
+
+      function CalmDays({ days }) {
+        const first = days[0].name;
+        const last = days[days.length - 1].name;
+        const names = days.length > 1 ? `${first} to ${last}` : first;
+        const low = Math.round(Math.min(...days.map((day) => day.low))) || 0;
+        const high = Math.round(Math.max(...days.map((day) => day.high))) || 0;
+        return h(
+          'p',
+          { class: 'calm-days' },
+          `${names}: nothing special, ${low === high ? '' : `${low}° to `}${high}°`,
+        );
+      }
+
+      function Forecast({ days, steps, timeZone }) {
+        const rated = findAlerts(days, steps, timeZone);
+        return [
+          h(Answer, { days: rated }),
+          groupDays(rated).map(({ day, calm }) =>
+            calm
+              ? h(CalmDays, { key: calm[0].date, days: calm })
+              : h('section', { key: day.date, class: `card watch is-${levelClass(day.level)}` }, [
+                  h('h3', null, [
+                    day.name,
+                    day.away < 7 ? h('small', null, ` ${formatDate(day)}`) : null,
+                  ]),
+                  h(AlertList, { alerts: day.alerts }),
+                ]),
+          ),
+        ];
+      }
+
+      function formatDate(day) {
+        return new Date(`${day.date}T00:00:00`).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+        });
+      }
+
+      render(
+        [
+          h(WeatherPage, null, (weather) => h(Forecast, weather)),
+          h(VersionNav, { current: 'Headline' }),
+        ],
+        document.getElementById('app'),
+      );
+    </script>
+  </body>
+</html>
