@@ -371,6 +371,7 @@ function toStep(entry, timeZone) {
     wind: now.wind_speed,
     gust: now.wind_speed_of_gust ?? null,
     windFrom: now.wind_from_direction ?? null,
+    uv: now.ultraviolet_index_clear_sky ?? 0,
     precipitation: next?.details?.precipitation_amount ?? 0,
     symbol: next?.summary?.symbol_code || null,
     periodSymbol:
