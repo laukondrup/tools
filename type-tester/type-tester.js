@@ -1,7 +1,7 @@
 const { h, render } = preact;
 const { useEffect, useMemo, useState } = preactHooks;
 const html = htm.bind(h);
-const FOCUS_LETTERS = ['T', 'G', 'B', 'Y', 'H', 'N'];
+const FOCUS_LETTERS = ["T", "G", "B", "Y", "H", "N"];
 const FOCUS_SET = new Set(FOCUS_LETTERS.map((letter) => letter.toLowerCase()));
 
 function randomInt(max) {
@@ -18,12 +18,13 @@ function shuffle(values) {
 }
 
 function sanitizeEntry(entry) {
-  if (!entry || typeof entry !== 'object') {
+  if (!entry || typeof entry !== "object") {
     return null;
   }
-  const normalizeDashes = (text) => text.replace(/[\u2012\u2013\u2014\u2015]/g, '-');
-  const q = typeof entry.q === 'string' ? normalizeDashes(entry.q).trim() : '';
-  const a = typeof entry.a === 'string' ? normalizeDashes(entry.a).trim() : '';
+  const normalizeDashes = (text) =>
+    text.replace(/[\u2012\u2013\u2014\u2015]/g, "-");
+  const q = typeof entry.q === "string" ? normalizeDashes(entry.q).trim() : "";
+  const a = typeof entry.a === "string" ? normalizeDashes(entry.a).trim() : "";
   if (!q || !a) {
     return null;
   }
@@ -31,7 +32,7 @@ function sanitizeEntry(entry) {
 }
 
 function focusDensity(text) {
-  const letters = (text || '').toLowerCase().replace(/[^a-z]/g, '');
+  const letters = (text || "").toLowerCase().replace(/[^a-z]/g, "");
   if (!letters.length) {
     return 0;
   }
@@ -67,9 +68,9 @@ function trimPassage(text, maxChars = 520) {
   }
   const slice = text.slice(0, maxChars);
   const punctuationCut = Math.max(
-    slice.lastIndexOf('. '),
-    slice.lastIndexOf('? '),
-    slice.lastIndexOf('! '),
+    slice.lastIndexOf(". "),
+    slice.lastIndexOf("? "),
+    slice.lastIndexOf("! "),
   );
   if (punctuationCut > 260) {
     return slice.slice(0, punctuationCut + 1);
@@ -106,7 +107,7 @@ function buildPassage(quotes) {
     selected.push(extra);
   }
 
-  const passage = trimPassage(selected.map(formatQuote).join(' '));
+  const passage = trimPassage(selected.map(formatQuote).join(" "));
   return passage;
 }
 
@@ -114,7 +115,7 @@ function formatDuration(ms) {
   const seconds = Math.floor(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   const remainder = seconds % 60;
-  return `${minutes}:${String(remainder).padStart(2, '0')}`;
+  return `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
 
 function computeMetrics(correctChars, typoCount, fingerMistakes, elapsedMs) {
@@ -127,18 +128,18 @@ function computeMetrics(correctChars, typoCount, fingerMistakes, elapsedMs) {
 
 function App() {
   const isPreview = useMemo(() => {
-    if (typeof window === 'undefined') {
+    if (typeof window === "undefined") {
       return false;
     }
-    return new URLSearchParams(window.location.search).get('preview') === '1';
+    return new URLSearchParams(window.location.search).get("preview") === "1";
   }, []);
 
   const [quotes, setQuotes] = useState([]);
-  const [dataStatus, setDataStatus] = useState('loading');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [dataStatus, setDataStatus] = useState("loading");
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const [phase, setPhase] = useState('idle');
-  const [passage, setPassage] = useState('');
+  const [phase, setPhase] = useState("idle");
+  const [passage, setPassage] = useState("");
   const [index, setIndex] = useState(0);
   const [typoCount, setTypoCount] = useState(0);
   const [fingerMistakes, setFingerMistakes] = useState(0);
@@ -151,7 +152,7 @@ function App() {
     if (!startedAt) {
       return 0;
     }
-    const end = phase === 'finished' ? endedAt : nowTick;
+    const end = phase === "finished" ? endedAt : nowTick;
     return Math.max(0, end - startedAt);
   }, [startedAt, endedAt, nowTick, phase]);
 
@@ -161,8 +162,8 @@ function App() {
   );
 
   async function loadQuotes() {
-    setDataStatus('loading');
-    setErrorMessage('');
+    setDataStatus("loading");
+    setErrorMessage("");
     try {
       const globalQuotes = Array.isArray(window.TYPE_TESTER_QUOTES)
         ? window.TYPE_TESTER_QUOTES
@@ -170,7 +171,7 @@ function App() {
 
       let payload = globalQuotes;
       if (!payload) {
-        const response = await fetch('./quotes.json', { cache: 'no-store' });
+        const response = await fetch("./quotes.json", { cache: "no-store" });
         if (!response.ok) {
           throw new Error(`Failed to load quotes.json (${response.status})`);
         }
@@ -178,18 +179,20 @@ function App() {
       }
 
       if (!Array.isArray(payload)) {
-        throw new Error('Quote source must be a JSON array');
+        throw new Error("Quote source must be a JSON array");
       }
       const cleaned = payload.map(sanitizeEntry).filter(Boolean);
       if (!cleaned.length) {
-        throw new Error('Quote source does not contain usable quote entries');
+        throw new Error("Quote source does not contain usable quote entries");
       }
       setQuotes(cleaned);
-      setDataStatus('ready');
+      setDataStatus("ready");
       startRound(cleaned);
     } catch (error) {
-      setDataStatus('error');
-      setErrorMessage(error instanceof Error ? error.message : 'Could not load quotes');
+      setDataStatus("error");
+      setErrorMessage(
+        error instanceof Error ? error.message : "Could not load quotes",
+      );
     }
   }
 
@@ -199,9 +202,9 @@ function App() {
     }
 
     const firstQuote = sourceQuotes[0];
-    const previewPassage = firstQuote ? formatQuote(firstQuote) : '';
+    const previewPassage = firstQuote ? formatQuote(firstQuote) : "";
     setPassage(isPreview ? previewPassage : buildPassage(sourceQuotes));
-    setPhase('racing');
+    setPhase("racing");
     setIndex(0);
     setTypoCount(0);
     setFingerMistakes(0);
@@ -211,7 +214,7 @@ function App() {
   }
 
   function noteFingerMistake() {
-    if (phase !== 'racing') {
+    if (phase !== "racing") {
       return;
     }
     setFingerMistakes((value) => value + 1);
@@ -222,7 +225,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (phase !== 'racing') {
+    if (phase !== "racing") {
       return undefined;
     }
     const timer = window.setInterval(() => {
@@ -233,19 +236,19 @@ function App() {
 
   useEffect(() => {
     function onKeyDown(event) {
-      if (event.key === 'F2') {
+      if (event.key === "F2") {
         event.preventDefault();
         noteFingerMistake();
         return;
       }
 
-      if (phase === 'finished' && event.key === 'Enter') {
+      if (phase === "finished" && event.key === "Enter") {
         event.preventDefault();
         startRound();
         return;
       }
 
-      if (phase !== 'racing') {
+      if (phase !== "racing") {
         return;
       }
 
@@ -255,7 +258,7 @@ function App() {
 
       event.preventDefault();
       const now = Date.now();
-      const expected = passage[index] || '';
+      const expected = passage[index] || "";
 
       if (!startedAt) {
         setStartedAt(now);
@@ -266,10 +269,15 @@ function App() {
         if (nextIndex >= passage.length) {
           const finishedAt = now;
           const elapsed = Math.max(1, finishedAt - (startedAt || finishedAt));
-          const finalMetrics = computeMetrics(nextIndex, typoCount, fingerMistakes, elapsed);
+          const finalMetrics = computeMetrics(
+            nextIndex,
+            typoCount,
+            fingerMistakes,
+            elapsed,
+          );
           setIndex(nextIndex);
           setEndedAt(finishedAt);
-          setPhase('finished');
+          setPhase("finished");
           setHistory((records) =>
             [
               {
@@ -292,118 +300,127 @@ function App() {
       setTypoCount((value) => value + 1);
     }
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [phase, passage, index, startedAt, typoCount, fingerMistakes, quotes]);
 
   const chars = useMemo(
     () =>
       [...passage].map((char, position) => {
         const className =
-          position < index ? 'char correct' : position === index ? 'char current' : 'char pending';
+          position < index
+            ? "char correct"
+            : position === index
+              ? "char current"
+              : "char pending";
         return html`<span key=${position} class=${className}>${char}</span>`;
       }),
     [passage, index],
   );
 
   return html`
-    <section>
-      <header class="top">
-        <h1 class="title">Center-Key Type Tester</h1>
-        <div class="subtitle">
-          Type-racer flow with extra tracking for finger-form mistakes. Source: local quote dataset.
-        </div>
-        <div class="focus-letters">
-          ${FOCUS_LETTERS.map(
-            (letter) => html`<span class="focus-pill" key=${letter}>${letter}</span>`,
-          )}
-        </div>
-      </header>
+    <header class="top">
+      <h1 class="title">Center-key type tester</h1>
+      <p class="focus-letters">
+        Focus keys
+        ${FOCUS_LETTERS.map((letter) => html`<kbd class="focus-pill" key=${letter}>${letter}</kbd>`)}
+      </p>
+    </header>
 
-      <div class="body">
-        <section class="panel stats">
-          <div class="stat">
-            <div class="label">Status</div>
-            <div class="value">${phase}</div>
-          </div>
-          <div class="stat">
-            <div class="label">Time</div>
-            <div class="value">${formatDuration(elapsedMs)}</div>
-          </div>
-          <div class="stat">
-            <div class="label">WPM</div>
-            <div class="value">${metrics.wpm}</div>
-          </div>
-          <div class="stat">
-            <div class="label">Accuracy</div>
-            <div class="value">${metrics.accuracy}%</div>
-          </div>
-          <div class="stat">
-            <div class="label">Typos</div>
-            <div class="value">${typoCount}</div>
-          </div>
-          <div class="stat">
-            <div class="label">Finger Mistakes</div>
-            <div class="value">${fingerMistakes}</div>
-          </div>
-        </section>
-
-        <section class="panel typing-area">
-          <div class="passage">
-            ${dataStatus === 'error'
-              ? html`<span class="error">${errorMessage}</span>`
-              : passage
-                ? chars
-                : 'Loading practice passage...'}
-          </div>
-
-          <div class="controls">
-            <button type="button" onClick=${() => startRound()} disabled=${dataStatus !== 'ready'}>
-              ${phase === 'finished' ? 'Next Passage' : 'New Passage'}
-            </button>
-            <button
-              type="button"
-              class="warn"
-              onClick=${noteFingerMistake}
-              disabled=${phase !== 'racing'}
-              title="Shortcut: F2"
-            >
-              I made a mistake (F2)
-            </button>
-            <button type="button" class="secondary" onClick=${loadQuotes}>Reload quote data</button>
-          </div>
-
-          <div class="hint">
-            Strict mode: only the exact next character advances progress. Wrong keys increase Typos.
-            Manual form mistakes are tracked separately.
-          </div>
-        </section>
-
-        <section class="status">
-          ${dataStatus === 'loading'
-            ? 'Loading quote data...'
-            : dataStatus === 'error'
-              ? html`<span class="error">Error: ${errorMessage}</span>`
-              : `Loaded ${quotes.length} quotes. Passage starts with high T/G/B/Y/H/N density, then gradually blends toward normal quote text.`}
-        </section>
-
-        <section class="panel history">
-          <h2>Recent Rounds</h2>
-          ${history.length === 0
-            ? html`<div class="status">No completed rounds yet.</div>`
-            : html`<ol class="history-list">
-                ${history.map(
-                  (row) => html`<li key=${row.at}>
-                    ${new Date(row.at).toLocaleTimeString()} | ${Math.round(row.elapsed / 1000)}s |
-                    ${row.wpm} WPM | ${row.accuracy}% | typos ${row.typoCount} | finger
-                    ${row.fingerMistakes}
-                  </li>`,
-                )}
-              </ol>`}
-        </section>
+    <dl class="stats">
+      <div class="stat">
+        <dt>WPM</dt>
+        <dd>${metrics.wpm}</dd>
       </div>
-    </section>
+      <div class="stat">
+        <dt>Accuracy</dt>
+        <dd>${index + typoCount === 0 ? "–" : `${metrics.accuracy}%`}</dd>
+      </div>
+      <div class="stat">
+        <dt>Time</dt>
+        <dd>${formatDuration(elapsedMs)}</dd>
+      </div>
+      <div class="stat">
+        <dt>Typos</dt>
+        <dd>${typoCount}</dd>
+      </div>
+      <div class="stat">
+        <dt>Wrong finger</dt>
+        <dd>${fingerMistakes}</dd>
+      </div>
+    </dl>
+
+    <div class="passage">
+      ${
+        dataStatus === "error"
+          ? html`<span class="error" role="alert">${errorMessage}</span>`
+          : passage
+            ? chars
+            : "Loading quotes…"
+      }
+    </div>
+
+    <div class="controls">
+      <button
+        type="button"
+        class="secondary"
+        onClick=${noteFingerMistake}
+        disabled=${phase !== "racing"}
+      >
+        Wrong finger <kbd>F2</kbd>
+      </button>
+      ${
+        dataStatus === "error"
+          ? html`<button type="button" onClick=${loadQuotes}>Try again</button>`
+          : html`<button
+              type="button"
+              class=${phase === "finished" ? "" : "secondary"}
+              onClick=${() => startRound()}
+              disabled=${dataStatus !== "ready"}
+            >
+              ${phase === "finished" ? html`Next passage <kbd>Enter</kbd>` : "New passage"}
+            </button>`
+      }
+    </div>
+    <p class="hint">
+      Just start typing. You move on only when you hit the right key. If you hit
+      it with the wrong finger, press F2 to count it.
+    </p>
+
+    ${
+      history.length > 0 &&
+      html`<section class="history">
+        <h2>Recent rounds</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Finished</th>
+              <th>Time</th>
+              <th>WPM</th>
+              <th>Accuracy</th>
+              <th>Typos</th>
+              <th>Wrong finger</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${history.map(
+              (row) =>
+                html`<tr key=${row.at}>
+                  <td>
+                    ${new Date(row.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                  </td>
+                  <td>${formatDuration(row.elapsed)}</td>
+                  <td>${row.wpm}</td>
+                  <td>${row.accuracy}%</td>
+                  <td>${row.typoCount}</td>
+                  <td>${row.fingerMistakes}</td>
+                </tr>`,
+            )}
+          </tbody>
+        </table>
+      </section>`
+    }
   `;
 }
 
-render(html`<${App} />`, document.getElementById('app'));
+render(html`<${App} />`, document.getElementById("app"));
