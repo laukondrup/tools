@@ -365,6 +365,53 @@ function sunHeight(date, { lat, lng }) {
   );
 }
 
+// The sun counts as up while its top edge shows, bent a little by the air.
+const HORIZON = -0.833;
+
+/**
+ * Finds each sunrise and sunset between two times, in order. Near the poles
+ * there can be none for weeks, or a sunset just after midnight.
+ */
+export function findSunEvents(from, to, place) {
+  const minute = 60 * 1000;
+  const isUp = (time) => sunHeight(new Date(time), place) > HORIZON;
+  const events = [];
+  for (let start = from; start < to; start += 5 * minute) {
+    const end = Math.min(start + 5 * minute, to);
+    const isRise = isUp(end);
+    if (isUp(start) === isRise) continue;
+    let before = start;
+    let after = end;
+    while (after - before > 1000) {
+      const middle = (before + after) / 2;
+      if (isUp(middle) === isRise) after = middle;
+      else before = middle;
+    }
+    const time = Math.round(after / minute) * minute;
+    events.push({ time, name: isRise ? "Sunrise" : "Sunset" });
+  }
+  return events;
+}
+
+/** The sunrise and sunset on one date at the place, and whether the sun is up at noon. */
+export function findDaylight(date, place, timeZone) {
+  // No clock is more than 14 hours from UTC, so this holds the whole local day.
+  const noon = Date.parse(`${date}T12:00:00Z`);
+  const reach = 27 * 60 * 60 * 1000;
+  const events = findSunEvents(noon - reach, noon + reach, place).filter(
+    ({ time }) => toLocal(new Date(time), timeZone).day === date,
+  );
+  // Noon by the sun, whatever the clock says.
+  const solarNoon = noon - (place.lng / 15) * 60 * 60 * 1000;
+  return { events, isUp: sunHeight(new Date(solarNoon), place) > HORIZON };
+}
+
+/** A clock time that always has minutes, such as 08:00. */
+export function formatClock(time, timeZone) {
+  const { label } = toLocal(new Date(time), timeZone);
+  return label.includes(":") ? label : `${label}:00`;
+}
+
 /** Names the sky over a place right now, for the color of the header. */
 function describeSky(step, place) {
   if (!step) return "cloudy";
@@ -400,6 +447,8 @@ export const ICONS = {
   thermometer: "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 9v9",
   umbrella: "M3 12a9 9 0 0 1 18 0zM12 3v-1M12 12v7a2 2 0 0 1-4 0",
   wind: "M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.500 2.500 0 1 1-2.500 2.500",
+  sunrise: "M2 20h20M6 20a6 6 0 0 1 12 0M12 10V3M8.500 6.500L12 3l3.500 3.500",
+  sunset: "M2 20h20M6 20a6 6 0 0 1 12 0M12 3v7M8.500 6.500L12 10l3.500-3.500",
   arrow: "M12 21V3M7 9l5-6l5 6",
   chevron: "M5 9l7 7l7-7",
   star: "M12 2.500l2.900 6.100l6.700 .900l-4.900 4.600l1.200 6.700l-5.900-3.200l-5.900 3.200l1.200-6.700l-4.900-4.600l6.700-.900z",

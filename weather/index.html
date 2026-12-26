@@ -233,6 +233,26 @@
         white-space: nowrap;
       }
 
+      .strip-sun {
+        font-weight: 600;
+      }
+
+      .daylight {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.1rem 0.9rem;
+        margin: 0;
+        padding: 0.2rem 0.5rem 0.3rem;
+        font-size: 0.85rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .daylight span {
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
+      }
+
       .strip .strip-rain {
         color: var(--rain, var(--blue));
       }
@@ -399,6 +419,9 @@
         WeatherPage,
         Wind,
         feelsLike,
+        findDaylight,
+        findSunEvents,
+        formatClock,
         formatDay,
         formatTime,
         getSymbolLabel,
@@ -460,7 +483,11 @@
         ]);
       }
 
-      function Now({ step, steps, radar }) {
+      function Now({ step, steps, radar, place, timeZone }) {
+        const shown = steps.slice(1, 25);
+        const sunEvents = shown.length
+          ? findSunEvents(Date.now(), shown.at(-1).end.getTime(), place)
+          : [];
         const soon = describeRadar(radar, step);
         const label = getSymbolLabel(step.symbol);
         // The radar knows better than the forecast whether it rains right now.
@@ -481,16 +508,28 @@
             ]),
           ]),
           soon?.points ? h(RadarBars, { points: soon.points }) : null,
-          h(Strip, { steps: steps.slice(1, 25), label: 'The next hours' }),
+          h(Strip, { steps: shown, label: 'The next hours', sunEvents, timeZone }),
         ]);
       }
 
-      function Strip({ steps, label, hasWind = false }) {
+      function SunEvent({ event, timeZone }) {
+        return h('li', { class: 'strip-sun' }, [
+          h('span', null, formatClock(event.time, timeZone)),
+          h(Icon, { path: ICONS[event.name.toLowerCase()], size: 26 }),
+          h('small', null, event.name),
+        ]);
+      }
+
+      function Strip({ steps, label, hasWind = false, sunEvents = [], timeZone }) {
         const isWet = steps.some((step) => step.precipitation > 0);
         return h(
           'ul',
           { class: 'strip', tabindex: 0, 'aria-label': label },
-          steps.map((step) =>
+          steps.map((step, index) => [
+            // The first hour also takes a sunrise or sunset later in this hour.
+            sunEvents
+              .filter(({ time }) => time < step.start && (!index || time >= steps[index - 1].start))
+              .map((event) => h(SunEvent, { key: event.name + event.time, event, timeZone })),
             h('li', { key: step.start.getTime() }, [
               h('span', null, formatTime(step)),
               h(WeatherIcon, { symbolCode: step.symbol, size: 26 }),
@@ -510,16 +549,46 @@
                   )
                 : null,
             ]),
-          ),
+          ]),
         );
       }
 
-      function Day({ day, coldest, warmest }) {
+      /** Sunrise, sunset and the length of the day, as one line. */
+      function Daylight({ date, place, timeZone }) {
+        const { events, isUp } = findDaylight(date, place, timeZone);
+        if (!events.length) {
+          return h(
+            'p',
+            { class: 'daylight' },
+            isUp ? 'The sun is up all day' : 'The sun stays down',
+          );
+        }
+        const [first, second] = events;
+        const hasLength = events.length === 2 && first.name === 'Sunrise';
+        const minutes = hasLength ? (second.time - first.time) / MINUTE_MS : 0;
+        return h('p', { class: 'daylight' }, [
+          events.map(({ name, time }) =>
+            h('span', { key: name + time }, [
+              h(Icon, { path: ICONS[name.toLowerCase()], size: 16 }),
+              `${name} ${formatClock(time, timeZone)}`,
+            ]),
+          ),
+          hasLength
+            ? h('span', null, `${Math.floor(minutes / 60)} h ${minutes % 60} min light`)
+            : null,
+        ]);
+      }
+
+      function Day({ day, coldest, warmest, place, timeZone }) {
+        const [isOpen, setIsOpen] = useState(false);
         const percent = (temp) => ((temp - coldest) / Math.max(warmest - coldest, 1)) * 100;
         const degrees = (temp) => `${Math.round(temp) || 0}°`;
         return h(
           'details',
-          { class: `day is-${levelClass(day.level)} is-${day.weekday.toLowerCase()}` },
+          {
+            class: `day is-${levelClass(day.level)} is-${day.weekday.toLowerCase()}`,
+            onToggle: (event) => setIsOpen(event.currentTarget.open),
+          },
           [
             h('summary', null, [
               h('span', { class: 'day-name' }, [
@@ -565,6 +634,7 @@
                   )
                 : null,
             ]),
+            isOpen ? h(Daylight, { date: day.date, place, timeZone }) : null,
             h(Strip, { steps: day.steps, label: 'Hour by hour', hasWind: true }),
           ],
         );
@@ -866,7 +936,9 @@
             h(
               'div',
               null,
-              rated.map((day) => h(Day, { key: `${key} ${day.date}`, day, coldest, warmest })),
+              rated.map((day) =>
+                h(Day, { key: `${key} ${day.date}`, day, coldest, warmest, place, timeZone }),
+              ),
             ),
             h(Graph, { key, steps, timeZone }),
           ]),
@@ -876,7 +948,7 @@
       render(
         h(
           WeatherPage,
-          { top: ({ now, steps, radar }) => h(Now, { step: now, steps, radar }) },
+          { top: ({ now, ...weather }) => h(Now, { step: now, ...weather }) },
           (weather) => h(Forecast, weather),
         ),
         document.getElementById('app'),
