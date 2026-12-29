@@ -287,6 +287,10 @@
         text-align: right;
       }
 
+      .period-rain .precip {
+        color: var(--rain, var(--blue));
+      }
+
       .period-row.is-notice,
       .period-row.is-severe {
         row-gap: 0;
@@ -296,7 +300,7 @@
       }
 
       .period-row.is-severe {
-        background: color-mix(in srgb, currentColor 20%, transparent);
+        background: rgb(0 0 0 / 15%);
       }
 
       .period-alerts {
