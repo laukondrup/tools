@@ -252,10 +252,28 @@
         align-items: center;
         gap: 0.35rem;
         min-height: 2rem;
+        padding-inline-end: 0.25rem;
       }
 
       .period-rain {
         text-align: right;
+      }
+
+      .period-row.is-notice,
+      .period-row.is-severe {
+        row-gap: 0;
+        border-radius: 0.35rem;
+        padding-block: 0.2rem;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+      }
+
+      .period-row.is-severe {
+        background: color-mix(in srgb, currentColor 20%, transparent);
+      }
+
+      .period-alerts {
+        grid-column: 2 / -1;
+        font-weight: 600;
       }
 
       .period-group > summary {
@@ -472,7 +490,7 @@
         getSymbolLabel,
         toLocal,
       } from './shared.js';
-      import { findAlerts, levelClass } from './alerts.js';
+      import { findAlerts, findPeriodAlerts, levelClass } from './alerts.js';
 
       function formatRain(value) {
         return value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
@@ -591,7 +609,7 @@
         );
       }
 
-      function groupPeriods(steps) {
+      function groupPeriods(steps, alerts) {
         const periods = [];
         for (const step of steps) {
           const previous = periods.at(-1);
@@ -601,7 +619,8 @@
             previous.at(-1).localEnd.hour === (previous.at(-1).local.hour + 1) % 24 &&
             step.localEnd.hour === (step.local.hour + 1) % 24 &&
             [step, ...previous].every(
-              (hour) => hour.isHour && !hour.precipitation && hour.symbol === step.symbol &&
+              (hour) => hour.isHour && !alerts.get(hour).length && !hour.precipitation &&
+                hour.symbol === step.symbol &&
                 Math.abs(hour.temp - step.temp) <= 2 && Math.abs(hour.wind - step.wind) <= 2 &&
                 Math.abs((hour.gust ?? hour.wind) - (step.gust ?? step.wind)) <= 2,
             )
@@ -635,17 +654,25 @@
         ];
       }
 
-      function PeriodList({ steps, grouped = true }) {
-        const periods = grouped ? groupPeriods(steps) : steps.map((step) => [step]);
+      function PeriodList({ steps, alerts, grouped = true }) {
+        const periods = grouped ? groupPeriods(steps, alerts) : steps.map((step) => [step]);
         return h('ul', { class: 'periods', 'aria-label': 'Forecast periods', role: 'list' },
-          periods.map((period) => h('li', { key: period[0].start.getTime() },
-            period.length > 1
+          periods.map((period) => {
+            const [first] = period;
+            const flags = alerts.get(first);
+            return h('li', { key: first.start.getTime() }, period.length > 1
               ? h('details', { class: 'period-group' }, [
                   h('summary', { class: 'period-row' }, h(PeriodValues, { steps: period })),
-                  h(PeriodList, { steps: period, grouped: false }),
+                  h(PeriodList, { steps: period, alerts, grouped: false }),
                 ])
-              : h('div', { class: 'period-row' }, h(PeriodValues, { steps: period })),
-          )),
+              : h('div', { class: `period-row is-${levelClass(flags[0]?.level ?? 0)}` }, [
+                  h(PeriodValues, { steps: period }),
+                  flags.length
+                    ? h('small', { class: 'period-alerts' }, flags.map(({ name }) => name).join(' · '))
+                    : null,
+                ]),
+            );
+          }),
         );
       }
 
@@ -675,8 +702,12 @@
         ]);
       }
 
-      function Day({ day, coldest, warmest, place, timeZone }) {
+      function Day({ day, steps, coldest, warmest, place, timeZone }) {
         const [isOpen, setIsOpen] = useState(false);
+        const alerts = useMemo(
+          () => isOpen ? new Map(day.steps.map((step) => [step, findPeriodAlerts(step, steps)])) : null,
+          [isOpen, day.steps, steps],
+        );
         const percent = (temp) => ((temp - coldest) / Math.max(warmest - coldest, 1)) * 100;
         const degrees = (temp) => `${Math.round(temp) || 0}°`;
         return h(
@@ -731,7 +762,7 @@
                 : null,
             ]),
             isOpen ? h(Daylight, { date: day.date, place, timeZone }) : null,
-            isOpen ? h(PeriodList, { steps: day.steps }) : null,
+            alerts ? h(PeriodList, { steps: day.steps, alerts }) : null,
           ],
         );
       }
@@ -1033,7 +1064,7 @@
               'div',
               null,
               rated.map((day) =>
-                h(Day, { key: `${key} ${day.date}`, day, coldest, warmest, place, timeZone }),
+                h(Day, { key: `${key} ${day.date}`, day, steps, coldest, warmest, place, timeZone }),
               ),
             ),
             h(Graph, { key, steps, timeZone }),

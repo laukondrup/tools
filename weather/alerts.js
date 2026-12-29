@@ -14,6 +14,7 @@ const largest = (steps, getValue) => Math.max(...steps.map(getValue));
 const millimeters = (steps) =>
   steps.reduce((sum, step) => sum + step.precipitation, 0);
 const formatMillimeters = (value) => `${Math.round(value * 10) / 10} mm`;
+const rainIntensity = (rate) => pick(rate, 2, 6);
 
 // Change a limit here and every version of the page follows. `rate` judges one step of the
 // forecast, and `rateDay` can judge the steps it picked together. Most serious first.
@@ -69,15 +70,16 @@ export const HAZARDS = [
   {
     kind: "rain",
     name: "Rain",
+    severeName: "Heavy rain",
     icon: ICONS.umbrella,
     rate: (step) => (step.precipitation > 0 && !isFrozen(step) ? NOTICE : 0),
+    ratePeriod: (step) =>
+      isFrozen(step) ? 0 : rainIntensity(step.precipitation / hoursOf(step)),
     rateDay: (steps) =>
       Math.max(
         pick(millimeters(steps), 3, 20),
-        pick(
+        rainIntensity(
           largest(steps, (step) => step.precipitation / hoursOf(step)),
-          2,
-          6,
         ),
       ),
     describe: (steps) => formatMillimeters(millimeters(steps)),
@@ -117,6 +119,22 @@ export const HAZARDS = [
     describe: (steps) => `UV ${Math.round(largest(steps, (step) => step.uv))}`,
   },
 ];
+
+/** Rate each period without the daily duration or accumulation rules. */
+export function findPeriodAlerts(step, steps) {
+  const alerts = [];
+  for (const hazard of HAZARDS) {
+    const level = (hazard.ratePeriod ?? hazard.rate)(step, steps);
+    if (level) {
+      alerts.push({
+        level,
+        name:
+          level === SEVERE ? (hazard.severeName ?? hazard.name) : hazard.name,
+      });
+    }
+  }
+  return alerts.sort((a, b) => b.level - a.level);
+}
 
 // Hours of the day, and how many of them a notice has to last.
 const WAKING = { from: 7, to: 22 };
