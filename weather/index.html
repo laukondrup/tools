@@ -86,7 +86,7 @@
         margin-top: 0.4rem;
       }
 
-      .day summary {
+      .day > summary {
         display: grid;
         grid-template-columns: 3.6rem repeat(4, 1.8rem) minmax(5rem, 1fr) 3.1rem;
         grid-template-rows: 2.3rem;
@@ -98,7 +98,7 @@
         font-variant-numeric: tabular-nums;
       }
 
-      .day summary::-webkit-details-marker {
+      .day > summary::-webkit-details-marker {
         display: none;
       }
 
@@ -209,10 +209,6 @@
         scrollbar-width: none;
       }
 
-      .day .strip {
-        padding: 0.25rem 0 0.6rem;
-      }
-
       .strip li {
         display: grid;
         flex: 1 0 3.1rem;
@@ -235,6 +231,55 @@
 
       .strip-sun {
         font-weight: 600;
+      }
+
+      .periods {
+        margin: 0;
+        padding: 0.2rem 0.45rem 0.55rem;
+        list-style: none;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .periods > li + li {
+        border-top: 1px solid currentColor;
+        border-color: color-mix(in srgb, currentColor 18%, transparent);
+      }
+
+      .period-row {
+        display: grid;
+        grid-template-columns: 5.5rem 1.5rem max-content 1fr max-content;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 2rem;
+      }
+
+      .period-rain {
+        text-align: right;
+      }
+
+      .period-group > summary {
+        min-height: 2.75rem;
+        cursor: pointer;
+        list-style: none;
+      }
+
+      .period-group > summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .period-group .period-time::before {
+        display: inline-block;
+        width: 0.9rem;
+        content: '+';
+      }
+
+      .period-group[open] .period-time::before {
+        content: '−';
+      }
+
+      .period-group .periods {
+        padding: 0 0 0.25rem 0.9rem;
       }
 
       .daylight {
@@ -393,12 +438,12 @@
       }
 
       @media (max-width: 360px) {
-        .day summary {
+        .day > summary {
           grid-template-columns: 3.3rem repeat(4, 1.45rem) minmax(4.5rem, 1fr) 2.7rem;
           padding: 0 0.3rem;
         }
 
-        .day summary .symbol {
+        .day > summary .symbol {
           width: 24px;
         }
       }
@@ -520,7 +565,7 @@
         ]);
       }
 
-      function Strip({ steps, label, hasWind = false, sunEvents = [], timeZone }) {
+      function Strip({ steps, label, sunEvents = [], timeZone }) {
         const isWet = steps.some((step) => step.precipitation > 0);
         return h(
           'ul',
@@ -541,15 +586,66 @@
                     step.precipitation ? `${formatRain(step.precipitation)} mm` : '',
                   )
                 : null,
-              hasWind
-                ? h(
-                    'small',
-                    null,
-                    h(Wind, { wind: step.wind, gust: step.gust, from: step.windFrom, unit: '' }),
-                  )
-                : null,
             ]),
           ]),
+        );
+      }
+
+      function groupPeriods(steps) {
+        const periods = [];
+        for (const step of steps) {
+          const previous = periods.at(-1);
+          if (
+            previous?.length < 3 &&
+            previous.at(-1).end.getTime() === step.start.getTime() &&
+            previous.at(-1).localEnd.hour === (previous.at(-1).local.hour + 1) % 24 &&
+            step.localEnd.hour === (step.local.hour + 1) % 24 &&
+            [step, ...previous].every(
+              (hour) => hour.isHour && !hour.precipitation && hour.symbol === step.symbol &&
+                Math.abs(hour.temp - step.temp) <= 2 && Math.abs(hour.wind - step.wind) <= 2 &&
+                Math.abs((hour.gust ?? hour.wind) - (step.gust ?? step.wind)) <= 2,
+            )
+          ) {
+            previous.push(step);
+          } else {
+            periods.push([step]);
+          }
+        }
+        return periods;
+      }
+
+      function PeriodValues({ steps }) {
+        const [first] = steps;
+        const grouped = steps.length > 1;
+        const temperatures = (grouped ? steps.map((step) => step.temp) : first.temps).map(Math.round);
+        const low = Math.min(...temperatures);
+        const high = Math.max(...temperatures);
+        const windiest = steps.reduce((peak, step) =>
+          (step.gust ?? step.wind) > (peak.gust ?? peak.wind) ? step : peak,
+        );
+        return [
+          h('span', { class: 'period-time' }, grouped
+            ? `${first.local.label}–${steps.at(-1).localEnd.label}`
+            : formatTime(first)),
+          h(WeatherIcon, { symbolCode: first.symbol, size: 24 }),
+          h('b', null, low === high ? `${high}°` : `${low}° to ${high}°`),
+          h('span', { class: 'period-rain' },
+            first.precipitation > 0 ? h(Precipitation, { value: first.precipitation }) : null),
+          h(Wind, { wind: windiest.wind, gust: windiest.gust, from: windiest.windFrom }),
+        ];
+      }
+
+      function PeriodList({ steps, grouped = true }) {
+        const periods = grouped ? groupPeriods(steps) : steps.map((step) => [step]);
+        return h('ul', { class: 'periods', 'aria-label': 'Forecast periods', role: 'list' },
+          periods.map((period) => h('li', { key: period[0].start.getTime() },
+            period.length > 1
+              ? h('details', { class: 'period-group' }, [
+                  h('summary', { class: 'period-row' }, h(PeriodValues, { steps: period })),
+                  h(PeriodList, { steps: period, grouped: false }),
+                ])
+              : h('div', { class: 'period-row' }, h(PeriodValues, { steps: period })),
+          )),
         );
       }
 
@@ -635,7 +731,7 @@
                 : null,
             ]),
             isOpen ? h(Daylight, { date: day.date, place, timeZone }) : null,
-            h(Strip, { steps: day.steps, label: 'Hour by hour', hasWind: true }),
+            isOpen ? h(PeriodList, { steps: day.steps }) : null,
           ],
         );
       }
