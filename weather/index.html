@@ -67,6 +67,34 @@
         font-size: 0.75rem;
       }
 
+      .radar-map {
+        margin-top: 0.35rem;
+      }
+
+      .radar-map > summary {
+        width: fit-content;
+        align-content: center;
+        min-height: 2.75rem;
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      .radar-map iframe {
+        display: block;
+        width: 100%;
+        height: clamp(18rem, 55svh, 29rem);
+        border: 0;
+        border-radius: 0.5rem;
+      }
+
+      .radar-map a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        color: inherit;
+        font-size: 0.875rem;
+      }
+
       .layout {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -553,6 +581,35 @@
         ]);
       }
 
+      function RadarMap({ place }) {
+        const [isOpen, setIsOpen] = useState(false);
+        const zoom = 8;
+        const params = new URLSearchParams({
+          type: 'map',
+          location: 'coordinates',
+          overlay: 'radar',
+          product: 'radar',
+          zoom,
+          lat: place.lat,
+          lon: place.lng,
+          marker: 'true',
+        });
+        const fullMap = `https://www.windy.com/-Weather-radar-radar?radar,${place.lat},${place.lng},${zoom}`;
+        return h('details', {
+          class: 'radar-map',
+          onToggle: (event) => setIsOpen(event.currentTarget.open),
+        }, [
+          h('summary', null, 'Radar map'),
+          isOpen ? h('iframe', {
+            src: `https://embed.windy.com/embed.html?${params}`,
+            title: `Precipitation radar for ${place.name}`,
+            allow: "geolocation 'none'",
+            referrerPolicy: 'no-referrer',
+          }) : null,
+          h('a', { href: fullMap, target: '_blank', rel: 'noopener noreferrer' }, 'Open radar in Windy'),
+        ]);
+      }
+
       function Now({ step, steps, radar, place, timeZone }) {
         const shown = steps.slice(1, 25);
         const sunEvents = shown.length
@@ -579,6 +636,7 @@
           ]),
           soon?.points ? h(RadarBars, { points: soon.points }) : null,
           h(Strip, { steps: shown, label: 'The next hours', sunEvents, timeZone }),
+          h(RadarMap, { place }),
         ]);
       }
 
