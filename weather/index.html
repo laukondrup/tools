@@ -498,15 +498,22 @@
 
       const MINUTE_MS = 60 * 1000;
       const RADAR_MINUTES = 90;
+      const RADAR_INTERVAL = 5 * MINUTE_MS;
 
       /** Says when rain starts or stops, from the radar's five-minute points. */
       function describeRadar(radar, step) {
         const now = Date.now();
         const points = (radar || []).filter(
-          ({ time }) => time > now - 5 * MINUTE_MS && time <= now + RADAR_MINUTES * MINUTE_MS,
+          ({ time }) => time > now - RADAR_INTERVAL && time <= now + RADAR_MINUTES * MINUTE_MS,
         );
-        // Too few points left means the data is old.
-        if (points.length < 12) return null;
+        // Only describe the full window when the radar has consecutive readings for it.
+        if (
+          points.length < (RADAR_MINUTES * MINUTE_MS) / RADAR_INTERVAL ||
+          points.some((point, index) =>
+            !Number.isFinite(point.rate) ||
+            (index > 0 && point.time - points[index - 1].time !== RADAR_INTERVAL),
+          )
+        ) return null;
         const isSnow = (step.symbol || '').includes('snow') || step.temp <= 0;
         const name = isSnow ? 'Snow' : 'Rain';
         const minutes = ({ time }) => Math.max(Math.round((time - now) / MINUTE_MS / 5) * 5, 5);

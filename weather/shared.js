@@ -529,7 +529,7 @@ async function loadRadar({ lat, lng }) {
     properties?.meta?.radar_coverage === "ok"
       ? properties.timeseries.map((point) => ({
           time: Date.parse(point.time),
-          rate: point.data.instant.details.precipitation_rate ?? 0,
+          rate: point.data.instant.details.precipitation_rate,
         }))
       : null;
   const expiresAt = Date.parse(response.headers.get("Expires"));
