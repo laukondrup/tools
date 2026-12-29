@@ -518,7 +518,7 @@
         getSymbolLabel,
         toLocal,
       } from './shared.js';
-      import { findAlerts, findPeriodAlerts, levelClass } from './alerts.js';
+      import { findAlerts, findPeriodAlerts, levelClass } from './alerts.js?v=2';
 
       function formatRain(value) {
         return value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
