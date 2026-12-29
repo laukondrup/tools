@@ -463,11 +463,24 @@ export function Precipitation({ value }) {
   return h("span", { class: "precip" }, `${Math.round(value * 10) / 10} mm`);
 }
 
-export function Wind({ wind, gust, from, unit = " m/s" }) {
-  const isStrong = wind > 8 || gust > 15;
-  const gustText = gust == null ? "" : ` (${Math.round(gust)})`;
+export function isStrongWind(wind, gust) {
+  return wind > 8 || gust >= 15.5;
+}
+
+export function formatWind(
+  wind,
+  gust,
+  { unit = " m/s", precise = false } = {},
+) {
+  const round = precise ? (value) => Math.round(value * 10) / 10 : Math.round;
+  const gustText = gust == null ? "" : ` (${round(gust)})`;
+  return `${round(wind)}${gustText}${unit}`;
+}
+
+export function Wind({ wind, gust, from, unit, precise }) {
+  const isStrong = isStrongWind(wind, gust);
   return h("span", { class: isStrong ? "wind strong-wind" : "wind" }, [
-    `${Math.round(wind)}${gustText}${unit}`,
+    formatWind(wind, gust, { unit, precise }),
     from == null
       ? null
       : h(Icon, { path: ICONS.arrow, size: 16, rotate: from + 180 }),

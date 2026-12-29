@@ -276,19 +276,33 @@
 
       .period-row {
         display: grid;
-        grid-template-columns: 5.5rem 1.5rem max-content 1fr max-content;
+        grid-template-columns: 5.5rem 1.5rem minmax(0, 1fr) max-content;
         align-items: center;
         gap: 0.35rem;
         min-height: 2rem;
         padding-inline-end: 0.25rem;
       }
 
-      .period-rain {
-        text-align: right;
+      .period-measurements {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
       }
 
-      .period-rain .precip {
+      .period-measurements .precip {
         color: var(--rain, var(--blue));
+      }
+
+      @media (max-width: 400px) {
+        .period-row {
+          grid-template-columns: 4.65rem 1.5rem minmax(0, 1fr) max-content;
+        }
+
+        .period-measurements {
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 0;
+        }
       }
 
       .period-row.is-notice,
@@ -521,8 +535,8 @@
         formatTime,
         getSymbolLabel,
         toLocal,
-      } from './shared.js';
-      import { findAlerts, findPeriodAlerts, levelClass } from './alerts.js?v=2';
+      } from './shared.js?v=2';
+      import { findAlerts, findPeriodAlerts, levelClass } from './alerts.js?v=3';
 
       function formatRain(value) {
         return value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
@@ -717,9 +731,10 @@
             : formatTime(first)),
           h(WeatherIcon, { symbolCode: first.symbol, size: 24 }),
           h('b', null, low === high ? `${high}°` : `${low}° to ${high}°`),
-          h('span', { class: 'period-rain' },
-            first.precipitation > 0 ? h(Precipitation, { value: first.precipitation }) : null),
-          h(Wind, { wind: windiest.wind, gust: windiest.gust, from: windiest.windFrom }),
+          h('span', { class: 'period-measurements' }, [
+            first.precipitation > 0 ? h(Precipitation, { value: first.precipitation }) : null,
+            h(Wind, { wind: windiest.wind, gust: windiest.gust, from: windiest.windFrom, precise: true }),
+          ]),
         ];
       }
 

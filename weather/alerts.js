@@ -1,5 +1,5 @@
 // Decides which days have something to be aware of, and names it.
-import { ICONS, toLocal } from "./shared.js";
+import { ICONS, formatWind, isStrongWind, toLocal } from "./shared.js?v=2";
 
 export const NOTICE = 1;
 export const SEVERE = 2;
@@ -30,15 +30,14 @@ export const HAZARDS = [
     kind: "wind",
     name: "Strong wind",
     icon: ICONS.wind,
-    rate: (step) =>
-      Math.max(
-        step.wind > 8 ? pick(step.wind, 0, 14) : 0,
-        pick(step.gust, 15.5, 21),
-      ),
+    rate: (step) => {
+      if (step.wind >= 14 || step.gust >= 21) return SEVERE;
+      return isStrongWind(step.wind, step.gust) ? NOTICE : 0;
+    },
     describe: (steps) => {
       const gust = largest(steps, (step) => step.gust ?? 0);
-      const wind = Math.round(largest(steps, (step) => step.wind));
-      return gust ? `${wind} (${Math.round(gust)}) m/s` : `${wind} m/s`;
+      const wind = largest(steps, (step) => step.wind);
+      return formatWind(wind, gust || null, { precise: true });
     },
   },
   {
