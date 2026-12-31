@@ -71,6 +71,13 @@
         font-size: 0.85rem;
       }
 
+      .calculator-link {
+        display: inline-block;
+        margin-top: 0.7rem;
+        color: var(--accent);
+        font-size: 0.78rem;
+      }
+
       .controls {
         display: flex;
         flex-wrap: wrap;
@@ -685,6 +692,7 @@
             h('div', null, [
               h('h1', null, 'Pace Table'),
               h('p', { class: 'sub' }, '5K, 10K, Half, Marathon'),
+              h('a', { class: 'calculator-link', href: 'calculator.html' }, 'Pace calculator →'),
             ]),
             isCompact
               ? h('div', { class: 'controls' }, [

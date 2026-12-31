@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pace Calculator</title>
+    <meta name="description" content="Calculate running distance, pace, or time from the other two" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="theme-color" content="#5a6f67" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f5f5f1;
+        --paper: #fffef8;
+        --text: #11110f;
+        --muted: #57574e;
+        --line: #d8d8cc;
+        --accent: #5a6f67;
+        --accent-soft: #edf2ef;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 1.5rem 1rem 2rem;
+        background: radial-gradient(circle at 10% 10%, #fff 0%, transparent 38%), radial-gradient(circle at 90% 90%, #ecece2 0%, transparent 32%), var(--bg);
+        color: var(--text);
+        font-family: 'IBM Plex Mono', Menlo, monospace;
+      }
+      .shell {
+        width: min(680px, 100%);
+        margin: 0 auto;
+        background: color-mix(in srgb, var(--paper) 90%, white 10%);
+        border: 1px solid var(--line);
+        box-shadow: 0 14px 38px rgba(14, 14, 14, 0.08);
+      }
+      header { padding: 1.2rem; border-bottom: 1px solid var(--line); }
+      h1 {
+        margin: 0;
+        font: 700 clamp(2.2rem, 8vw, 3.6rem)/0.95 'Newsreader', Georgia, serif;
+        letter-spacing: -0.02em;
+      }
+      .sub { margin: 0.55rem 0 0; color: var(--muted); font-size: 0.82rem; }
+      .back { display: inline-block; margin-bottom: 1.1rem; color: var(--accent); font-size: 0.78rem; }
+      form { padding: 1.2rem; }
+      .fields { display: grid; gap: 0.9rem; }
+      label { display: grid; gap: 0.4rem; color: var(--muted); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; }
+      input {
+        width: 100%;
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--text);
+        font: 500 1.2rem/1.2 'IBM Plex Mono', Menlo, monospace;
+        padding: 0.8rem;
+      }
+      input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+      input.calculated { background: var(--accent-soft); border-color: #b7c8bf; }
+      .result-label { color: var(--accent); }
+      .hint { margin: 1rem 0 0; color: var(--muted); font-size: 0.73rem; line-height: 1.6; }
+      .error { min-height: 1.2rem; margin: 0.8rem 0 0; color: #9c3e32; font-size: 0.75rem; }
+      @media (max-width: 520px) {
+        body { padding: 0.5rem; }
+        header, form { padding: 1rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <a class="back" href="./">← Pace Table</a>
+        <h1>Pace Calculator</h1>
+        <p class="sub">Enter any two values to calculate the third.</p>
+      </header>
+      <form novalidate>
+        <div class="fields">
+          <label for="distance">Distance (km)
+            <input id="distance" name="distance" type="number" min="0" step="any" inputmode="decimal" placeholder="10" autocomplete="off" />
+          </label>
+          <label for="pace">Pace (min/km)
+            <input id="pace" name="pace" type="text" inputmode="decimal" placeholder="5:30" autocomplete="off" />
+          </label>
+          <label for="time" class="result-label">Time (h:mm:ss)
+            <input id="time" name="time" type="text" inputmode="numeric" placeholder="55:00" autocomplete="off" aria-live="polite" />
+          </label>
+        </div>
+        <p class="error" role="status" aria-live="polite"></p>
+        <p class="hint">Leave one field empty. Pace accepts m:ss or decimal minutes; time accepts m:ss or h:mm:ss.</p>
+      </form>
+    </main>
+    <script>
+      const fields = {
+        distance: document.querySelector('#distance'),
+        pace: document.querySelector('#pace'),
+        time: document.querySelector('#time'),
+      };
+      const error = document.querySelector('.error');
+      let calculatedField = null;
+      const formatTime = (seconds) => {
+        const rounded = Math.round(seconds);
+        const hours = Math.floor(rounded / 3600);
+        const minutes = Math.floor((rounded % 3600) / 60);
+        const remainder = rounded % 60;
+        return hours > 0
+          ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+          : `${minutes}:${String(remainder).padStart(2, '0')}`;
+      };
+      const formatPace = (seconds) => {
+        const rounded = Math.round(seconds);
+        return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, '0')}`;
+      };
+      const parsePace = (value) => {
+        const raw = value.trim();
+        if (!raw) return null;
+        if (raw.includes(':')) {
+          const parts = raw.split(':');
+          if (parts.length !== 2 || parts.some((part) => part.trim() === '')) return NaN;
+          const minutes = Number(parts[0]);
+          const seconds = Number(parts[1]);
+          if (!Number.isFinite(minutes) || !Number.isFinite(seconds) || seconds >= 60 || seconds < 0 || minutes < 0) return NaN;
+          return minutes * 60 + seconds;
+        }
+        const minutes = Number(raw);
+        return Number.isFinite(minutes) && minutes > 0 ? minutes * 60 : NaN;
+      };
+      const parseTime = (value) => {
+        const raw = value.trim();
+        if (!raw) return null;
+        if (!/^\d+(?::\d{1,2}){1,2}$/.test(raw)) return NaN;
+        const parts = raw.split(':').map(Number);
+        if (parts.length === 2) {
+          const [minutes, seconds] = parts;
+          return seconds < 60 ? minutes * 60 + seconds : NaN;
+        }
+        const [hours, minutes, seconds] = parts;
+        return minutes < 60 && seconds < 60 ? hours * 3600 + minutes * 60 + seconds : NaN;
+      };
+      const update = (event) => {
+        if (calculatedField && event?.target !== calculatedField) {
+          calculatedField.value = '';
+          calculatedField.classList.remove('calculated');
+          calculatedField = null;
+        } else if (calculatedField === event?.target) {
+          calculatedField.classList.remove('calculated');
+          calculatedField = null;
+        }
+        error.textContent = '';
+        const distanceText = fields.distance.value.trim();
+        const paceText = fields.pace.value.trim();
+        const timeText = fields.time.value.trim();
+        const filled = [distanceText, paceText, timeText].filter(Boolean).length;
+        if (filled < 2) return;
+        if (filled > 2) {
+          error.textContent = 'Clear one field to calculate the remaining value.';
+          return;
+        }
+        const distance = distanceText ? Number(distanceText) : null;
+        const pace = paceText ? parsePace(paceText) : null;
+        const time = timeText ? parseTime(timeText) : null;
+        if ((distance !== null && (!Number.isFinite(distance) || distance <= 0)) || (pace !== null && (!Number.isFinite(pace) || pace <= 0)) || (time !== null && (!Number.isFinite(time) || time <= 0))) {
+          error.textContent = 'Enter positive values. Check the time or pace format.';
+          return;
+        }
+        if (distance === null) {
+          calculatedField = fields.distance;
+          fields.distance.value = (time / pace).toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+        } else if (pace === null) {
+          calculatedField = fields.pace;
+          fields.pace.value = formatPace(time / distance);
+        } else {
+          calculatedField = fields.time;
+          fields.time.value = formatTime(distance * pace);
+        }
+        calculatedField.classList.add('calculated');
+      };
+      for (const field of Object.values(fields)) {
+        field.addEventListener('input', update);
+      }
+    </script>
+  </body>
+</html>
